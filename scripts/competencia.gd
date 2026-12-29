@@ -4,7 +4,6 @@ extends Node
 const Datos := preload("res://scripts/datos.gd")
 const Trazado := preload("res://scripts/trazado.gd")
 const Modelos := preload("res://scripts/modelos.gd")
-const TIPOS: Array[String] = ["pista", "calle", "todoterreno", "pista", "calle"]
 const Rival := preload("res://scripts/rival.gd")
 
 const COLORES: Array[Color] = [
@@ -48,10 +47,14 @@ func preparar(pista: Node3D) -> void:
 
 	# Dificultad: sube poco a poco y se queda en el máximo desde el nivel 56.
 	var base := minf(19.0 + Datos.nivel_actual * 0.2, 30.0)
+	var clase: String = Datos.AUTOS[Datos.auto].clase
+	if clase == "todoterreno":
+		base *= 0.92   # las camionetas corren un poco menos
 	for i in PARRILLA.size():
-		var rival := _crear_rival(TIPOS[i], COLORES[i])
+		var rival := _crear_rival(Datos.AUTOS[Datos.auto].tipo, COLORES[i])   # mismo tipo que el tuyo
 		rival.velocidad_maxima = base * (1.04 - i * 0.025)
 		pista.add_child(rival)
+		rival.atajo = Datos.PAISAJES[Datos.paisaje].atajo
 		rival.iniciar(PARRILLA[i])
 		rivales.append(rival)
 	_crear_letreros()
@@ -62,6 +65,9 @@ func _crear_rival(tipo: String, color: Color) -> AnimatableBody3D:
 	rival.trazado = _trazado
 	rival.circuito = _circuito
 	rival.sync_to_physics = false
+	# Sin choque sólido: el jugador nunca se atora detrás de un rival.
+	rival.collision_layer = 0
+	rival.collision_mask = 0
 	var pintura := StandardMaterial3D.new()
 	pintura.albedo_color = color
 	for parte in _auto.get_children():
@@ -92,7 +98,8 @@ func _physics_process(delta: float) -> void:
 	var rapidez_jugador := Vector2(_auto.velocity.x, _auto.velocity.z).length()
 	var todos := [[_s_jugador, lado, rapidez_jugador]]
 	for rival in rivales:
-		todos.append([rival.s, rival.carril, rival.rapidez])
+		# En el atajo no estorba a los de la calle.
+		todos.append([rival.s, 99.0 if rival.en_atajo else rival.carril, rival.rapidez])
 
 	var meta: float = vueltas * _trazado.largo
 	lugar = 1
@@ -101,6 +108,7 @@ func _physics_process(delta: float) -> void:
 		var otros := todos.duplicate()
 		otros.remove_at(i + 1)
 		rival.avanzar(delta, otros)
+		_rozar(rival, delta)
 		if rival.terminado == 0.0 and rival.s >= meta:
 			rival.terminado = tiempo
 		if rival.terminado > 0.0 or rival.s > _s_jugador:
@@ -112,6 +120,21 @@ func _physics_process(delta: float) -> void:
 
 	if not acabada and _s_jugador >= meta:
 		_terminar()
+
+
+# Empujón suave: los dos se separan de lado y el jugador no pierde velocidad.
+func _rozar(rival: Node3D, delta: float) -> void:
+	# Se compara la posición real, así funciona también dentro del atajo.
+	var entre := Vector2(rival.position.x - _auto.position.x, rival.position.z - _auto.position.z)
+	var tangente: Vector2 = _trazado.tangente(_s_jugador)
+	var adelante := entre.dot(tangente)
+	var separacion := entre.dot(tangente.orthogonal())
+	if absf(adelante) > 4.2 or absf(separacion) > 2.4 or absf(_auto.position.y - rival.position.y) > 1.0:
+		return
+	var direccion := 1.0 if separacion >= 0.0 else -1.0
+	rival.apartar(direccion, delta)
+	var normal := tangente.orthogonal() * -direccion
+	_auto.move_and_collide(Vector3(normal.x, 0, normal.y) * 4.0 * delta)
 
 
 func _terminar() -> void:
