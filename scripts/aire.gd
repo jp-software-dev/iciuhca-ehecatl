@@ -10,7 +10,6 @@ const VIDA_BASE := 1200     # en dificultad normal
 const DANO_BALA := 12.0
 const DANO_MISIL := 90.0
 const DANO_ALIADO := 5.0
-const Vidas := preload("res://scripts/vidas.gd")
 const VIDA_ALIADO := 70.0
 const NUCLEO := Vector3(0, 48, 0)   # punto débil: la esfera roja de la antena
 const COLOR_ALIADO := [Color(0.1, 0.45, 0.95), Color(0.1, 0.7, 0.75), Color(0.2, 0.65, 0.3), Color(0.85, 0.85, 0.9)]
@@ -28,6 +27,8 @@ class Nave extends Node3D:
 	var caida := 0.0          # segundos fuera (aliado derribado)
 	var fase := 0.0
 	var terrestre := false
+	var cae_en := 0.0        # compañero: segundo en que lo derriban (0 = aguanta)
+	var cayendo := 0.0       # lo que le falta de caída
 
 
 var heli := false
@@ -44,7 +45,6 @@ var derribos_equipo := 0
 var misiles := 8
 var _sonido: Node
 var _cuadro: Control
-var _vidas: Control
 var _blanco: Object = null    # nave o base que sigue el cuadro de puntería
 var _fijado := 0.0            # 0 a 1
 var _nucleo_nodo: MeshInstance3D
@@ -107,15 +107,12 @@ func _ready() -> void:
 		aliado.vida = VIDA_ALIADO
 		aliado.fase = k * 1.7
 		aliados.append(aliado)
+	_sortear_bajas()
 
 	_crear_interfaz({"tactil_acelerar": "SUBIR", "tactil_frenar": "BAJAR", "tactil_drift": "FUEGO",
 		"tactil_reiniciar": "ARMA"})
 	_crear_efectos()
 	_lineas = Efectos.velocidad(self)
-	_vidas = Vidas.new()
-	_vidas.camara = camara
-	_vidas.naves = enemigos
-	_capa.add_child(_vidas)
 	_cuadro = Mira.new()
 	_capa.add_child(_cuadro)
 	_mira = _letrero(34)
@@ -139,6 +136,40 @@ const LUGARES := {
 	"volcan": [Color(0.15, 0.12, 0.12), "roca", Color(0.22, 0.16, 0.16), false, 0],
 	"islas": [Color(0.8, 0.7, 0.5), "arena", Color(0.18, 0.44, 0.22), false, 0],
 }
+
+
+# Casi siempre regresan todos: a veces cae uno y muy rara vez dos.
+func _sortear_bajas() -> void:
+	var suerte := randf()
+	var cuantos := 2 if suerte < 0.08 else (1 if suerte < 0.3 else 0)
+	var orden := aliados.duplicate()
+	orden.shuffle()
+	for k in cuantos:
+		orden[k].cae_en = randf_range(12.0, 35.0)
+
+
+# Cae girando y echando humo hasta que explota.
+func _derribar(aliado: Nave) -> void:
+	aliado.vida = 0.0
+	aliado.cayendo = 2.2
+	_estallar(aliado.position, 8.0)
+	_sonido.tocar("explosion")
+	_avisar("¡Derribaron a un compañero!", 1.8)
+	var humo := Efectos.nube(Color(0.12, 0.11, 0.1, 0.55), 0.8, 90, 1.4, 2.0, Vector3(0, 2, 0))
+	aliado.add_child(humo)
+	humo.emitting = true
+
+
+func _caer(aliado: Nave, delta: float) -> void:
+	aliado.cayendo -= delta
+	aliado.position += (Vector3(0, -14.0 * (2.4 - aliado.cayendo), 0) - jugador.basis.z * jugador.rapidez * 0.75) * delta
+	aliado.rotate_object_local(Vector3.BACK, 4.0 * delta)
+	aliado.rotate_object_local(Vector3.RIGHT, -0.7 * delta)
+	if aliado.cayendo <= 0.0 or aliado.position.y < 3.0:
+		aliado.cayendo = 0.0
+		_estallar(aliado.position, 14.0)
+		_sonido.tocar("explosion")
+		aliado.visible = false
 
 
 # Cada misión sale con su dificultad; además sube con las que ya ganaste.
@@ -501,6 +532,12 @@ func _volar_aliado(aliado: Nave, delta: float) -> void:
 	var lugar := jugador.position + Basis(Vector3.UP, jugador.rumbo) * FORMACION[aliados.find(aliado)]
 	if not aliado.visible:
 		return
+	if aliado.vida <= 0.0:
+		_caer(aliado, delta)
+		return
+	if aliado.cae_en > 0.0 and tiempo >= aliado.cae_en:
+		_derribar(aliado)
+		return
 	aliado.position = aliado.position.lerp(lugar + Vector3.UP * sin(tiempo * 1.4 + aliado.fase), 1.0 - exp(-2.0 * delta))
 	aliado.basis = jugador.basis
 	aliado.recarga -= delta
@@ -530,7 +567,7 @@ func _atacar(enemigo: Nave, delta: float) -> void:
 	enemigo.recarga /= _fuerza * (1.8 if heli else 1.0)
 	# Casi la mitad de las veces van por tus compañeros.
 	var victima: Nave = jugador
-	var vivos := aliados.filter(func(n: Nave): return n.visible)
+	var vivos := aliados.filter(func(n: Nave): return n.visible and n.vida > 0.0)
 	if vivos and randf() < (0.7 if heli else 0.55):
 		victima = vivos.pick_random()
 	var origen := enemigo.position + Vector3.UP * (4.0 if enemigo.terrestre else 0.0)
@@ -646,7 +683,6 @@ func _mover_balas(delta: float) -> void:
 					if bala[6]:
 						_estallar(nodo.position, 2.4)
 						_cuadro.golpe = 0.15
-						_vidas.dano(enemigo.position, roundi(bala[4]), bala[4] > 50.0)
 					_herir(enemigo, bala[4], bala[6])
 					break
 			var d := nodo.position - base
@@ -672,14 +708,10 @@ func _mover_balas(delta: float) -> void:
 				_terminar("Misión fallida", "Te derribaron  ·  Derribos: %d" % derribos, derribos * 5)
 		else:
 			for aliado in aliados:
-				if aliado.visible and _toca(antes, nodo.position, aliado.position, 3.5):
+				if aliado.visible and aliado.vida > 0.0 and _toca(antes, nodo.position, aliado.position, 3.5):
 					choca = true
-					aliado.vida -= bala[4] * 2.6
-					if aliado.vida <= 0.0:
-						_estallar(aliado.position, 12.0)
-						_sonido.tocar("explosion")
-						aliado.visible = false
-						_avisar("¡Derribaron a un compañero!", 1.5)
+					# Los disparos los dañan, pero solo cae quien salió sorteado.
+					aliado.vida = maxf(aliado.vida - bala[4] * 1.5, VIDA_ALIADO * 0.12)
 					break
 		if choca or bala[2] <= 0.0 or nodo.position.y < 0.0:
 			if choca and bala[4] > 50.0:
@@ -709,11 +741,9 @@ func _toca(a: Vector3, b: Vector3, punto: Vector3, radio: float) -> bool:
 	return Geometry3D.get_closest_point_to_segment(punto, a, b).distance_to(punto) < radio
 
 
-func _danar_base(donde: Vector3, cuanto: int, mia: bool) -> void:
+func _danar_base(donde: Vector3, cuanto: int, _mia: bool) -> void:
 	if vida_base <= 0:
 		return
-	if mia:
-		_vidas.dano(donde, cuanto, cuanto >= 80)
 	vida_base = maxi(vida_base - cuanto, 0)
 	_estallar(donde, 3.0)
 	if vida_base == 0:
@@ -772,13 +802,13 @@ func _marcadores() -> void:
 	var vida := clampf(jugador.vida / _datos_nave.vida, 0.0, 1.0)
 	_marcador.titulo = "Nivel %d" % (_nivel() + 1)
 	_marcador.subtitulo = "%s  ·  Base %s %d m" % [_dificultad, flecha, int(distancia)]
-	_marcador.filas = [["Base enemiga", float(vida_base) / vida_maxima, rojo], ["Vida de la base", "%d / %d" % [vida_base, vida_maxima]]]
+	_marcador.filas = [["Base enemiga", float(vida_base) / vida_maxima, rojo]]
 	for k in aliados.size():
-		_marcador.filas.append(["Compañero %d" % (k + 1), aliados[k].vida / VIDA_ALIADO if aliados[k].visible else 0.0, Color(0.3, 0.75, 1.0)])
+		_marcador.filas.append(["Compañero %d" % (k + 1), maxf(aliados[k].vida, 0.0) / VIDA_ALIADO, Color(0.3, 0.75, 1.0)])
 	_marcador.filas.append(["Derribos", "%d  ·  equipo %d" % [derribos, derribos_equipo]])
 	_marcador.grande = "%d km/h" % roundi(jugador.rapidez * 3.6)
 	_marcador.chico = "Misiles %d" % misiles if con_misiles else "Metralleta"
-	_marcador.barras = [["Vida %d" % ceili(maxf(jugador.vida, 0.0)), vida, verde if vida > 0.35 else rojo],
+	_marcador.barras = [["Vida", vida, verde if vida > 0.35 else rojo],
 		["Nitro", _nitro, rojo if _agotado else Color(0.3, 0.75, 1.0)]]
 	if not con_misiles:
 		_marcador.barras.append(["Misiles", misiles / float(_datos_nave.misiles), Color(1.0, 0.65, 0.1)])
