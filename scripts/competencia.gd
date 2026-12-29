@@ -6,6 +6,8 @@ const Trazado := preload("res://scripts/trazado.gd")
 const Animacion := preload("res://scripts/animacion.gd")
 const Modelos := preload("res://scripts/modelos.gd")
 const Rival := preload("res://scripts/rival.gd")
+const Efectos := preload("res://scripts/efectos.gd")
+const Huellas := preload("res://scripts/huellas.gd")
 
 const COLORES: Array[Color] = [
 	Color(0.1, 0.6, 0.25), Color(0.55, 0.2, 0.7), Color(0.95, 0.95, 0.95),
@@ -36,6 +38,7 @@ var _detalle: Label
 var _tabla: Label
 var _aviso: Label
 var _numero := ""
+var _huellas: MultiMeshInstance3D   # solo cuando hay nieve
 
 
 func preparar(pista: Node3D) -> void:
@@ -49,21 +52,27 @@ func preparar(pista: Node3D) -> void:
 	_anterior = _trazado.s_de(Vector2(_auto.position.x, _auto.position.z))
 	_s_jugador = _anterior - _trazado.largo if _anterior > _trazado.largo / 2.0 else _anterior
 
-	# Los rivales corren como tu vehículo de fábrica: un poco menos al principio
-	# y apenas más desde el nivel 41. Tus mejoras y el nitro hacen la diferencia.
-	var fabrica: float = Datos.AUTOS[Datos.auto].ajustes.get("velocidad_maxima", 30.0)
-	var base := fabrica * lerpf(0.9, 1.02, clampf(Datos.nivel_actual / 40.0, 0.0, 1.0))
+	# Los rivales se miden contra tu vehículo con sus mejoras.
+	var tuya := Datos.valor(Datos.auto, "velocidad_maxima", 30.0)
+	var factores := Datos.factores_rivales(PARRILLA.size(), clampf(Datos.nivel_actual / 40.0, 0.0, 1.0))
 	for i in PARRILLA.size():
 		var rival := _crear_rival(Datos.AUTOS[Datos.auto].tipo, COLORES[i])   # mismo tipo que el tuyo
-		# El primero es el más hábil; todos mejoran al subir de nivel.
 		rival.nombre = NOMBRES[i]
-		rival.habilidad = clampf(0.9 - i * 0.14 + Datos.nivel_actual * 0.01, 0.0, 1.0)
-		rival.velocidad_maxima = base * (1.02 - i * 0.03)
+		rival.fuerte = factores[i][1]
+		rival.habilidad = 1.0 if rival.fuerte else clampf(randf_range(0.2, 0.7) + Datos.nivel_actual * 0.008, 0.0, 0.9)
+		rival.velocidad_maxima = tuya * factores[i][0]
+		# Cada quien se anima distinto a usar el atajo.
+		rival.probabilidad_atajo = 0.45 if rival.fuerte else randf_range(0.08, 0.3)
+		if Datos.HORARIOS[Datos.horario].noche:
+			Efectos.haces(rival)
 		pista.add_child(rival)
 		rival.atajo = Datos.pista.atajo
 		rival.iniciar(PARRILLA[i])
 		rivales.append(rival)
 	_crear_letreros()
+	if Datos.clima == "nevada" or Datos.PAISAJES[Datos.paisaje].id == "nevado":
+		_huellas = Huellas.new(Color(0.95, 0.97, 1.0, 0.4))
+		pista.add_child(_huellas)
 
 
 func _crear_rival(tipo: String, color: Color) -> AnimatableBody3D:
@@ -132,6 +141,10 @@ func _physics_process(delta: float) -> void:
 	_detalle.text = "Vuelta %d/%d  ·  Nivel %d" % [vuelta, vueltas, Datos.nivel_actual + 1]
 
 	_tabla.text = tabla()
+
+	if _huellas:
+		for auto: Node3D in [_auto] + rivales:
+			_huellas.marcar(auto, 0.0, 0.95)
 
 	if not acabada and _s_jugador >= meta:
 		_terminar()

@@ -38,13 +38,13 @@ func _physics_process(delta: float) -> void:
 	# Si el tanque se vacía hay que dejar que junte algo antes de usarlo otra vez.
 	if nitro <= 0.0:
 		agotado = true
-	elif nitro >= 0.25:
+	elif nitro >= 0.3 and not pide_nitro:   # hay que soltar el botón
 		agotado = false
 	usando_nitro = pide_nitro and avanzar > 0.0 and not agotado
 	if usando_nitro:
 		nitro -= gasto_nitro * delta
 	else:
-		nitro += (recarga_nitro + (0.2 if derrapando else 0.0)) * delta
+		nitro += (recarga_nitro * 0.35 + (0.07 if derrapando else 0.0)) * delta
 	nitro = clampf(nitro, 0.0, 1.0)
 
 	var frente := -global_transform.basis.z

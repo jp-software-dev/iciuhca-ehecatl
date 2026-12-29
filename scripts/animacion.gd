@@ -1,5 +1,8 @@
 extends Node
 
+const Datos := preload("res://scripts/datos.gd")
+const Efectos := preload("res://scripts/efectos.gd")
+
 # Da vida al vehículo: ruedas que giran y viran, carrocería que se inclina y humo.
 # Va como hijo del auto del jugador o de un rival.
 
@@ -9,6 +12,8 @@ var _modelo: Node3D
 var _moto := false
 var _ruedas: Array = []       # [nodo, va_delante]
 var _humo: CPUParticles3D
+var _rastro: CPUParticles3D   # agua, nieve o polvo
+var _chispas: CPUParticles3D
 var _giro := 0.0
 var _rodado := 0.0
 var _rumbo_antes := 0.0
@@ -29,6 +34,23 @@ func _ready() -> void:
 	_rumbo_antes = _auto.rotation.y
 	_humo = _crear_humo()
 	_auto.add_child.call_deferred(_humo)   # el rival aún se está armando
+	var lugar: String = Datos.PAISAJES[Datos.paisaje].id
+	var color := Color(0, 0, 0, 0)
+	if Datos.clima == "lluvia":
+		color = Color(0.8, 0.86, 0.95, 0.4)
+	elif Datos.clima == "nevada" or lugar == "nevado":
+		color = Color(1, 1, 1, 0.55)
+	elif lugar in ["sonora", "canon", "oaxaca"]:
+		color = Color(0.82, 0.66, 0.45, 0.4)
+	if color.a > 0.0:
+		_rastro = Efectos.nube(color, 0.22, 30, 0.6, 3.5, Vector3(0, -3, 0))
+		_rastro.position = Vector3(0, -0.4, 2.0)
+		_rastro.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_rastro.emission_box_extents = Vector3(1.0, 0.1, 0.1)
+		_auto.add_child.call_deferred(_rastro)
+	_chispas = Efectos.nube(Color(1.0, 0.65, 0.15), 0.05, 30, 0.35, 9.0, Vector3(0, -14, 0), true)
+	_chispas.position = Vector3(0, -0.1, -1.0)
+	_auto.add_child.call_deferred(_chispas)
 
 
 func _physics_process(delta: float) -> void:
@@ -60,6 +82,10 @@ func _physics_process(delta: float) -> void:
 
 	if _humo.is_inside_tree():
 		_humo.emitting = _auto.derrapando
+	if _rastro and _rastro.is_inside_tree():
+		_rastro.emitting = absf(rapidez) > 10.0
+	if _chispas.is_inside_tree():
+		_chispas.emitting = absf(rapidez) > 9.0 and _auto is CharacterBody3D and _auto.is_on_wall()
 
 
 func _crear_humo() -> CPUParticles3D:

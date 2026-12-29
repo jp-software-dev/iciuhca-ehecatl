@@ -195,26 +195,8 @@ static func variante(i: int) -> int:
 
 
 # La misma pista con distinta luz. "sol" son los grados (altura, rumbo).
-const HORARIOS: Array[Dictionary] = [
-	{
-		"nombre": "Día", "cielo": Color(0.5, 0.72, 0.95),
-		"ambiente": Color(0.75, 0.78, 0.85), "energia_ambiente": 0.6,
-		"sol": Vector2(-50, 30), "color_sol": Color.WHITE, "energia_sol": 1.0,
-		"noche": false,
-	},
-	{
-		"nombre": "Atardecer", "cielo": Color(0.96, 0.52, 0.3),
-		"ambiente": Color(0.6, 0.45, 0.62), "energia_ambiente": 1.0,
-		"sol": Vector2(-24, 70), "color_sol": Color(1.0, 0.6, 0.3), "energia_sol": 1.2,
-		"noche": false,
-	},
-	{
-		"nombre": "Noche", "cielo": Color(0.03, 0.04, 0.11),
-		"ambiente": Color(0.35, 0.42, 0.7), "energia_ambiente": 0.45,
-		"sol": Vector2(-60, -40), "color_sol": Color(0.55, 0.65, 1.0), "energia_sol": 0.2,   # luna
-		"noche": true,
-	},
-]
+const Ambiente := preload("res://scripts/ambiente.gd")
+const HORARIOS := Ambiente.HORAS
 
 # Cada nivel de mejora suma "extra" a esa propiedad del auto.
 const MEJORAS: Array[Dictionary] = [
@@ -270,6 +252,8 @@ static var pintura_de := {}                  # id de auto -> id de pintura
 static var niveles_mejora := {}              # "auto/mejora" -> 0 a 3
 
 static var horario := 0
+static var puesto := 0     # el último vehículo que elegiste: sale en la portada
+static var clima := "despejado"
 static var paisaje := 0
 static var auto := 0
 
@@ -339,6 +323,7 @@ static func preparar_carrera() -> void:
 	paisaje = paisaje_de(nivel_actual)
 	auto = auto_de[clase_de(nivel_actual)]
 	horario = randi() % HORARIOS.size()
+	clima = clima_para(PAISAJES[paisaje].id)
 
 
 # Contrarreloj: pista, horario y clase al azar.
@@ -348,12 +333,28 @@ static func preparar_contrarreloj() -> void:
 	paisaje = randi() % PAISAJES.size()
 	auto = auto_de[PAISAJES[paisaje].clases.pick_random()]
 	horario = randi() % HORARIOS.size()
+	clima = clima_para(PAISAJES[paisaje].id)
+
+
+# La mitad de las veces despeja; lo demás según lo que cabe en el paisaje.
+static func clima_para(id: String) -> String:
+	if randf() < 0.5:
+		return "despejado"
+	var otros := ["nublado", "lluvia"]
+	if id == "nevado":
+		otros = ["nublado", "nevada", "nevada"]
+	elif id in ["sonora", "canon", "volcan"]:
+		otros = ["nublado"]
+	elif id == "montana":
+		otros = ["nublado", "lluvia", "nevada"]
+	return otros.pick_random()
 
 
 static func elegir_auto(i: int) -> void:
 	if AUTOS[i].id in comprados:
 		auto = i
 		auto_de[AUTOS[i].clase] = i
+		puesto = i
 	guardar_progreso()
 
 
@@ -395,6 +396,8 @@ static func cargar_progreso() -> void:
 	niveles_mejora = archivo.get_value("tienda", "mejoras", {})
 	estelas = archivo.get_value("tienda", "estelas", ["azul"])
 	estela = archivo.get_value("tienda", "estela", "azul")
+	puesto = clampi(archivo.get_value("tienda", "puesto", 0), 0, AUTOS.size() - 1)
+	nivel_aire = archivo.get_value("campeonato", "nivel_aire", 0)
 	var guardados: Dictionary = archivo.get_value("tienda", "auto_de", {})
 	auto_de = AUTO_INICIAL.duplicate()
 	for clase in auto_de:
@@ -422,6 +425,8 @@ static func guardar_progreso() -> void:
 	archivo.set_value("tienda", "estelas", estelas)
 	archivo.set_value("tienda", "estela", estela)
 	archivo.set_value("tienda", "auto_de", auto_de)
+	archivo.set_value("tienda", "puesto", puesto)
+	archivo.set_value("campeonato", "nivel_aire", nivel_aire)
 	var error := archivo.save(ruta_progreso)
 	if error != OK:
 		push_warning("No se pudo guardar el progreso: %s" % error_string(error))
@@ -480,6 +485,42 @@ static func usar_estela(p: int) -> void:
 	if id in estelas:
 		estela = id
 	guardar_progreso()
+
+
+# Valor de un vehículo con sus mejoras ya puestas.
+static func valor(i: int, propiedad: String, base: float) -> float:
+	var total: float = AUTOS[i].ajustes.get(propiedad, base)
+	for m in mejoras_de(i):
+		if MEJORAS[m].propiedad == propiedad:
+			total += MEJORAS[m].extra * nivel_mejora(i, m)
+	return total
+
+
+# Qué tan rápido corre cada rival respecto a ti (con tus mejoras). Casi siempre
+# puedes ganarles; en algunas carreras sale uno fuerte que sí te puede ganar.
+# Regresa [factor, es_fuerte] por cada rival.
+static func factores_rivales(cuantos: int, dificultad: float) -> Array:
+	var lista := []
+	for k in cuantos:
+		lista.append([randf_range(0.86, 0.93) + dificultad * 0.05, false])
+	if randf() < lerpf(0.2, 0.35, dificultad):
+		lista[randi() % cuantos] = [randf_range(1.04, 1.08), true]
+	return lista
+
+
+static var ultimos := []   # paisajes recientes, para no repetirlos
+
+
+static func lugar_nuevo(lugares: Array) -> String:
+	var libres := lugares.filter(func(l): return not l in ultimos)
+	var elegido: String = (libres if libres else lugares).pick_random()
+	ultimos.append(elegido)
+	if ultimos.size() > mini(3, lugares.size() - 1):
+		ultimos.pop_front()
+	return elegido
+
+
+static var nivel_aire := 0   # misiones aéreas ganadas
 
 
 static func color_estela() -> Color:

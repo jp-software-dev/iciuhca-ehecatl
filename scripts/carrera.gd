@@ -6,6 +6,8 @@ const Competencia := preload("res://scripts/competencia.gd")
 const Animacion := preload("res://scripts/animacion.gd")
 const Modelos := preload("res://scripts/modelos.gd")
 const Trofeo := preload("res://scripts/trofeo.gd")
+const Efectos := preload("res://scripts/efectos.gd")
+const Ambiente := preload("res://scripts/ambiente.gd")
 const MENU := "res://escenas/menu.tscn"
 
 var _pausa: Control
@@ -13,6 +15,7 @@ var _continuar: Button
 var _columna: VBoxContainer
 var _terminada := false
 var _llamas: Array[MeshInstance3D] = []
+var _lineas: Control
 
 
 func _ready() -> void:
@@ -20,6 +23,7 @@ func _ready() -> void:
 	_poner_horario()
 	_crear_llamas()
 	_crear_pausa()
+	_lineas = Efectos.velocidad(self)
 	if Datos.carrera:
 		var competencia := Competencia.new()
 		add_child(competencia)
@@ -62,21 +66,17 @@ func _process(delta: float) -> void:
 		llama.visible = $Auto.usando_nitro
 		llama.scale.z = randf_range(0.7, 1.3)
 	var vista := 90.0 if $Auto.usando_nitro else 75.0
+	_lineas.fuerza = move_toward(_lineas.fuerza, 1.0 if $Auto.usando_nitro else 0.0, delta * 4.0)
 	$Camara.fov = lerpf($Camara.fov, vista, 1.0 - exp(-6.0 * delta))
 
 
 func _poner_horario() -> void:
-	var h := Datos.HORARIOS[Datos.horario]
-	var ambiente: Environment = $Ambiente.environment.duplicate()
-	ambiente.background_color = h.cielo
-	ambiente.ambient_light_color = h.ambiente
-	ambiente.ambient_light_energy = h.energia_ambiente
-	$Ambiente.environment = ambiente
-	$Sol.rotation_degrees = Vector3(h.sol.x, h.sol.y, 0)
-	$Sol.light_color = h.color_sol
-	$Sol.light_energy = h.energia_sol
-	if h.noche:
-		$Ciudad.encender_ventanas()
+	Ambiente.aplicar($Ambiente, $Sol, Datos.horario, Datos.clima)
+	var tiempo := Ambiente.new()
+	add_child(tiempo)
+	tiempo.preparar_clima(Datos.clima)
+	$Camara.far = 1500.0
+	if Datos.HORARIOS[Datos.horario].noche:
 		_poner_faros()
 
 
