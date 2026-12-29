@@ -32,6 +32,7 @@ var _circuito: Node3D
 var _s_jugador := 0.0
 var _anterior := 0.0
 var _cartel: Label
+var _detalle: Label
 var _tabla: Label
 var _aviso: Label
 var _numero := ""
@@ -41,8 +42,7 @@ func preparar(pista: Node3D) -> void:
 	_auto = pista.get_node("Auto")
 	_circuito = pista.get_node("Ciudad")
 	_trazado = Trazado.new(_circuito.linea_central())
-	@warning_ignore("integer_division")
-	vueltas = 2 + Datos.nivel_actual % Datos.NIVELES_POR_PAISAJE / 5   # niveles 6-10: 3 vueltas
+	vueltas = 2 if Datos.nivel_actual < 20 else 3
 
 	_auto.position = SALIDA_JUGADOR
 	_auto.set_physics_process(false)
@@ -61,7 +61,7 @@ func preparar(pista: Node3D) -> void:
 		rival.habilidad = clampf(0.9 - i * 0.14 + Datos.nivel_actual * 0.01, 0.0, 1.0)
 		rival.velocidad_maxima = base * (1.06 - i * 0.03)
 		pista.add_child(rival)
-		rival.atajo = Datos.PAISAJES[Datos.paisaje].atajo
+		rival.atajo = Datos.pista.atajo
 		rival.iniciar(PARRILLA[i])
 		rivales.append(rival)
 	_crear_letreros()
@@ -129,8 +129,8 @@ func _physics_process(delta: float) -> void:
 			lugar += 1
 
 	var vuelta := clampi(int(_s_jugador / _trazado.largo) + 1, 1, vueltas)
-	_cartel.text = "Nivel %d  ·  Lugar %d/%d  ·  Vuelta %d/%d" % [
-		Datos.nivel_actual + 1, lugar, rivales.size() + 1, vuelta, vueltas]
+	_cartel.text = "%d.°" % lugar
+	_detalle.text = "Vuelta %d/%d  ·  Nivel %d" % [vuelta, vueltas, Datos.nivel_actual + 1]
 
 	_tabla.text = tabla()
 
@@ -158,7 +158,7 @@ func tabla() -> String:
 	var corredores := []
 	for rival in rivales:
 		corredores.append([rival.nombre, rival.s, rival.terminado])
-	corredores.append(["TÚ", _s_jugador, tiempo if acabada else 0.0])
+	corredores.append([Datos.nombre if Datos.nombre else "TÚ", _s_jugador, tiempo if acabada else 0.0])
 	corredores.sort_custom(func(a, b):
 		if (a[2] > 0.0) != (b[2] > 0.0):
 			return a[2] > 0.0
@@ -173,6 +173,8 @@ func _terminar() -> void:
 	acabada = true
 	var premio: int = Datos.PREMIOS[lugar - 1]
 	Datos.monedas += premio
+	if lugar <= 3:
+		Datos.trofeos[lugar - 1] += 1
 	# Para avanzar hay que quedar entre los 3 primeros.
 	var copa := ""
 	if lugar <= 3 and Datos.nivel_actual == Datos.nivel:
@@ -184,15 +186,21 @@ func _terminar() -> void:
 func _crear_letreros() -> void:
 	var capa := CanvasLayer.new()
 	add_child(capa)
-	_cartel = _letrero(capa, 24)
-	_cartel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_cartel.offset_top = 64
-	_tabla = _letrero(capa, 20)
-	_tabla.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_cartel = _letrero(capa, 52)
+	_cartel.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_cartel.position = Vector2(20, 8)
+	_detalle = _letrero(capa, 18)
+	_detalle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_detalle.position = Vector2(22, 74)
+	# La lista va chica y tenue bajo los tiempos, para no tapar la pista.
+	_tabla = _letrero(capa, 15)
+	_tabla.modulate.a = 0.8
+	_tabla.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_tabla.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_tabla.offset_left = -170
-	_tabla.offset_top = 130
-	_tabla.offset_bottom = 320
+	_tabla.offset_left = -200
+	_tabla.offset_right = -16
+	_tabla.offset_top = 140
+	_tabla.offset_bottom = 300
 	_aviso = _letrero(capa, 110)
 	_aviso.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 

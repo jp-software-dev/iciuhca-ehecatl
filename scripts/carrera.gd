@@ -5,6 +5,7 @@ const Datos := preload("res://scripts/datos.gd")
 const Competencia := preload("res://scripts/competencia.gd")
 const Animacion := preload("res://scripts/animacion.gd")
 const Modelos := preload("res://scripts/modelos.gd")
+const Trofeo := preload("res://scripts/trofeo.gd")
 const MENU := "res://escenas/menu.tscn"
 
 var _pausa: Control
@@ -99,9 +100,10 @@ func _crear_pausa() -> void:
 	add_child(capa)
 
 	var abrir := Button.new()
-	abrir.text = "Pausa"
+	abrir.text = "II"
 	abrir.focus_mode = Control.FOCUS_NONE   # que Espacio no lo presione
-	abrir.add_theme_font_size_override("font_size", 22)
+	abrir.custom_minimum_size = Vector2(52, 40)
+	abrir.add_theme_font_size_override("font_size", 20)
 	var tecla := InputEventKey.new()
 	tecla.physical_keycode = KEY_ESCAPE
 	var atajo := Shortcut.new()
@@ -110,7 +112,7 @@ func _crear_pausa() -> void:
 	abrir.shortcut_in_tooltip = false
 	abrir.pressed.connect(func(): pausar(not get_tree().paused))
 	capa.add_child(abrir)
-	abrir.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 16)
+	abrir.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 
 	_pausa = ColorRect.new()
 	_pausa.color = Color(0, 0, 0, 0.65)
@@ -152,6 +154,8 @@ func _mostrar_resultado(lugar: int, premio: int, copa: String) -> void:
 	for hijo in _columna.get_children():
 		hijo.queue_free()
 	var texto := Label.new()
+	if lugar <= 3:
+		_columna.add_child(Trofeo.new(lugar))
 	texto.text = "%d.° lugar\n+%d monedas" % [lugar, premio]
 	if lugar > 3:
 		texto.text += "\nQueda entre los 3 primeros para avanzar"

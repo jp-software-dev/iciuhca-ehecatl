@@ -220,7 +220,7 @@ func _physics_process(delta: float) -> void:
 	_info.text = "%d km/h\nLugar %d/4\nMeta: %d m\nPiruetas: %d\nNitro: %d%%" % [
 		roundi(jugador.rapidez * 3.6), lugar, maxi(0, int(LARGO - jugador.s)), puntos, roundi(jugador.nitro * 100.0)]
 	if jugador.llegada > 0.0 and not terminado:
-		_terminar("%d.° lugar" % lugar, "Puntos de saltos: %d" % puntos, PREMIOS[lugar - 1] + puntos / 25)
+		_terminar("%d.° lugar" % lugar, "Puntos de saltos: %d" % puntos, PREMIOS[lugar - 1] + puntos / 25, lugar)
 
 
 func _mover(v: Vehiculo, delta: float, gas: bool, freno: bool, lado: float, pirueta: bool, turbo: bool, es_jugador: bool) -> void:

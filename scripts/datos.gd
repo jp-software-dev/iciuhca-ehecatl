@@ -3,92 +3,57 @@ extends RefCounted
 
 # Paisajes, autos, horarios, lo que eligió el jugador y su progreso.
 # Para agregar un auto, copia un bloque de AUTOS y cambia sus valores.
-# Cada paisaje tiene su pista: esquinas (x, z) en metros, con vueltas de 90°.
-# La salida está en (0, 0) hacia -Z. "atajo" une dos rectas; "rampas" son centros.
+# La pista de cada carrera la inventa pistas.gd; aquí va solo la apariencia.
 const PAISAJES: Array[Dictionary] = [
 	{
-		"rampas": [Vector2(0, -28), Vector2(30, 75)], "atajo": [Vector2(70, -22), Vector2(70, 47)],
 		"id": "ciudad", "clases": ["deportivo", "formula"], "nombre": "Ciudad",
 		"suelo": Color(0.45, 0.43, 0.4), "asfalto": Color(0.17, 0.18, 0.2),
 		"barreras": [Color(0.82, 0.1, 0.12), Color(0.93, 0.93, 0.9)],
-		"esquinas": [Vector2(0, -70), Vector2(70, -70), Vector2(70, -10), Vector2(35, -10),
-			Vector2(35, 35), Vector2(70, 35), Vector2(70, 75), Vector2(-60, 75),
-			Vector2(-60, -20), Vector2(-35, -20), Vector2(-35, 45), Vector2(0, 45)],
 	},
 	{
-		"rampas": [Vector2(0, -30), Vector2(-40, 70)], "atajo": [Vector2(-65, -42), Vector2(-65, 22)],
 		"id": "nevado", "clases": ["todoterreno"], "nombre": "Nieve",
 		"suelo": Color(0.74, 0.79, 0.88), "asfalto": Color(0.24, 0.27, 0.32),
 		"barreras": [Color(0.1, 0.3, 0.7), Color(0.95, 0.6, 0.1)],
-		"esquinas": [Vector2(0, -75), Vector2(-65, -75), Vector2(-65, -30), Vector2(-30, -30),
-			Vector2(-30, 10), Vector2(-65, 10), Vector2(-65, 70), Vector2(0, 70)],
 	},
 	{
-		"rampas": [Vector2(0, -28), Vector2(75, -5)], "atajo": [Vector2(75, 45), Vector2(30, 45)],
 		"id": "sonora", "clases": ["deportivo", "todoterreno", "moto"], "nombre": "Desierto",
 		"suelo": Color(0.7, 0.5, 0.29), "asfalto": Color(0.25, 0.2, 0.18),
 		"barreras": [Color(0.55, 0.25, 0.12), Color(0.95, 0.85, 0.6)],
-		"esquinas": [Vector2(0, -80), Vector2(75, -80), Vector2(75, 80), Vector2(40, 80),
-			Vector2(40, 45), Vector2(0, 45)],
 	},
 	{
-		"rampas": [Vector2(0, -20), Vector2(45, 60)], "atajo": [Vector2(75, -32), Vector2(75, 32)],
 		"id": "oaxaca", "clases": ["deportivo", "moto"], "nombre": "Costa",
 		"suelo": Color(0.72, 0.6, 0.38), "asfalto": Color(0.22, 0.22, 0.24),
 		"barreras": [Color(0.05, 0.6, 0.65), Color(0.95, 0.95, 0.9)],
-		"esquinas": [Vector2(0, -60), Vector2(35, -60), Vector2(35, -85), Vector2(75, -85),
-			Vector2(75, -20), Vector2(45, -20), Vector2(45, 20), Vector2(75, 20),
-			Vector2(75, 60), Vector2(0, 60)],
 	},
 	{
-		"rampas": [Vector2(-75, 0)], "atajo": [Vector2(-25, -50), Vector2(-75, -50)],
 		"id": "bosque", "clases": ["todoterreno", "moto"], "nombre": "Bosque",
 		"suelo": Color(0.27, 0.45, 0.22), "asfalto": Color(0.2, 0.19, 0.18),
 		"barreras": [Color(0.45, 0.28, 0.14), Color(0.9, 0.8, 0.35)],
-		"esquinas": [Vector2(0, -50), Vector2(-35, -50), Vector2(-35, -80), Vector2(-75, -80),
-			Vector2(-75, 75), Vector2(-40, 75), Vector2(-40, 40), Vector2(0, 40)],
 	},
 	{
-		"rampas": [Vector2(0, -28), Vector2(-75, -5)], "atajo": [Vector2(-75, 45), Vector2(-30, 45)],
 		"id": "montana", "clases": ["todoterreno", "moto"], "nombre": "Montaña",
 		"suelo": Color(0.42, 0.4, 0.34), "asfalto": Color(0.2, 0.2, 0.21),
 		"barreras": [Color(0.75, 0.2, 0.1), Color(0.9, 0.9, 0.88)],
-		"esquinas": [Vector2(0, -80), Vector2(-75, -80), Vector2(-75, 80), Vector2(-40, 80),
-			Vector2(-40, 45), Vector2(0, 45)],
 	},
 	{
-		"rampas": [Vector2(75, 0)], "atajo": [Vector2(25, -50), Vector2(75, -50)],
 		"id": "selva", "clases": ["todoterreno"], "nombre": "Selva",
 		"suelo": Color(0.14, 0.34, 0.14), "asfalto": Color(0.24, 0.2, 0.15),
 		"barreras": [Color(0.15, 0.55, 0.2), Color(0.95, 0.75, 0.1)],
-		"esquinas": [Vector2(0, -50), Vector2(35, -50), Vector2(35, -80), Vector2(75, -80),
-			Vector2(75, 75), Vector2(40, 75), Vector2(40, 40), Vector2(0, 40)],
 	},
 	{
-		"rampas": [Vector2(0, -28), Vector2(-30, 75)], "atajo": [Vector2(-70, -22), Vector2(-70, 47)],
 		"id": "canon", "clases": ["todoterreno", "moto"], "nombre": "Cañón",
 		"suelo": Color(0.62, 0.32, 0.18), "asfalto": Color(0.23, 0.17, 0.15),
 		"barreras": [Color(0.35, 0.16, 0.1), Color(0.95, 0.7, 0.35)],
-		"esquinas": [Vector2(0, -70), Vector2(-70, -70), Vector2(-70, -10), Vector2(-35, -10),
-			Vector2(-35, 35), Vector2(-70, 35), Vector2(-70, 75), Vector2(60, 75),
-			Vector2(60, -20), Vector2(35, -20), Vector2(35, 45), Vector2(0, 45)],
 	},
 	{
-		"rampas": [Vector2(0, -20), Vector2(-45, 60)], "atajo": [Vector2(-75, -32), Vector2(-75, 32)],
 		"id": "volcan", "clases": ["deportivo", "todoterreno"], "nombre": "Volcán",
 		"suelo": Color(0.13, 0.11, 0.11), "asfalto": Color(0.26, 0.26, 0.28),
 		"barreras": [Color(0.95, 0.35, 0.02), Color(0.25, 0.25, 0.27)],
-		"esquinas": [Vector2(0, -60), Vector2(-35, -60), Vector2(-35, -85), Vector2(-75, -85),
-			Vector2(-75, -20), Vector2(-45, -20), Vector2(-45, 20), Vector2(-75, 20),
-			Vector2(-75, 60), Vector2(0, 60)],
 	},
 	{
-		"rampas": [Vector2(0, -30), Vector2(40, 70)], "atajo": [Vector2(65, -42), Vector2(65, 22)],
 		"id": "autodromo", "clases": ["formula", "deportivo", "moto"], "nombre": "Autódromo",
 		"suelo": Color(0.28, 0.5, 0.25), "asfalto": Color(0.16, 0.16, 0.18),
 		"barreras": [Color(0.85, 0.08, 0.1), Color(0.95, 0.95, 0.95)],
-		"esquinas": [Vector2(0, -75), Vector2(65, -75), Vector2(65, -30), Vector2(30, -30),
-			Vector2(30, 10), Vector2(65, 10), Vector2(65, 70), Vector2(0, 70)],
 	},
 ]
 
@@ -265,6 +230,8 @@ const PUNTOS_COPA := [10, 7, 5]   # solo se avanza del 1.° al 3.°
 const BONO_COPA := [500, 300, 150]
 const MEDALLAS := ["Oro", "Plata", "Bronce"]
 
+static var nombre := ""      # el que sale en las listas
+static var trofeos := [0, 0, 0]   # uno por carrera en el podio: oro, plata, bronce
 static var copa_puntos := 0
 static var copas := [0, 0, 0]   # oro, plata, bronce
 static var carrera := false   # false = contrarreloj
@@ -301,10 +268,23 @@ static func copa_de(n: int) -> int:
 	return n / NIVELES_POR_PAISAJE + 1
 
 
+const Pistas := preload("res://scripts/pistas.gd")
+static var pista: Dictionary = {}   # el circuito que se está corriendo
+static var semilla_pista := 0
+
+
+static func generar_pista(numero: int, celdas: int) -> void:
+	semilla_pista = numero
+	pista = Pistas.generar(numero, celdas)
+
+
 # Deja listo el paisaje y un horario al azar para el nivel que toca.
 static func preparar_carrera() -> void:
 	carrera = true
 	nivel_actual = nivel
+	# Cada nivel tiene su propia pista y va creciendo poco a poco.
+	@warning_ignore("integer_division")
+	generar_pista(hash([semilla, nivel]), clampi(5 + nivel / 3, 5, 13))
 	paisaje = paisaje_de(nivel_actual)
 	auto = auto_de[clase_de(nivel_actual)]
 	horario = randi() % HORARIOS.size()
@@ -313,6 +293,7 @@ static func preparar_carrera() -> void:
 # Contrarreloj: pista, horario y clase al azar.
 static func preparar_contrarreloj() -> void:
 	carrera = false
+	generar_pista(randi(), randi_range(6, 12))
 	paisaje = randi() % PAISAJES.size()
 	auto = auto_de[PAISAJES[paisaje].clases.pick_random()]
 	horario = randi() % HORARIOS.size()
@@ -350,6 +331,8 @@ static func cargar_progreso() -> void:
 		nivel = archivo.get_value("campeonato", "nivel", 0)
 		monedas = archivo.get_value("campeonato", "monedas", 0)
 		semilla = archivo.get_value("campeonato", "semilla", 0)
+	nombre = archivo.get_value("jugador", "nombre", "")
+	trofeos = archivo.get_value("jugador", "trofeos", [0, 0, 0])
 	copa_puntos = archivo.get_value("campeonato", "copa_puntos", 0)
 	copas = archivo.get_value("campeonato", "copas", [0, 0, 0])
 	comprados = archivo.get_value("tienda", "autos", [])
@@ -374,6 +357,8 @@ static func cargar_progreso() -> void:
 
 static func guardar_progreso() -> void:
 	var archivo := ConfigFile.new()
+	archivo.set_value("jugador", "nombre", nombre)
+	archivo.set_value("jugador", "trofeos", trofeos)
 	archivo.set_value("campeonato", "nivel", nivel)
 	archivo.set_value("campeonato", "monedas", monedas)
 	archivo.set_value("campeonato", "semilla", semilla)

@@ -5,6 +5,7 @@ extends Node3D
 const Datos := preload("res://scripts/datos.gd")
 const Modelos := preload("res://scripts/modelos.gd")
 const Tactil := preload("res://scripts/tactil.gd")
+const Trofeo := preload("res://scripts/trofeo.gd")
 const MENU := "res://escenas/menu.tscn"
 
 var terminado := false
@@ -134,12 +135,14 @@ func _pulsa(teclas: Array, accion: String) -> bool:
 
 
 # Pantalla final: paga las monedas y ofrece repetir.
-func _terminar(titulo: String, detalle: String, premio: int) -> void:
+func _terminar(titulo: String, detalle: String, premio: int, lugar := 0) -> void:
 	if terminado:
 		return
 	terminado = true
 	_aviso.text = ""
 	Datos.monedas += premio
+	if lugar >= 1 and lugar <= 3:
+		Datos.trofeos[lugar - 1] += 1
 	Datos.guardar_progreso()
 	var fondo := ColorRect.new()
 	fondo.color = Color(0, 0, 0, 0.6)
@@ -151,6 +154,8 @@ func _terminar(titulo: String, detalle: String, premio: int) -> void:
 	var columna := VBoxContainer.new()
 	columna.add_theme_constant_override("separation", 14)
 	centro.add_child(columna)
+	if lugar >= 1 and lugar <= 3:
+		columna.add_child(Trofeo.new(lugar))
 	var texto := Label.new()
 	texto.text = "%s\n%s\n+%d monedas" % [titulo, detalle, premio]
 	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -33,8 +33,8 @@ func _ready() -> void:
 	tienda.name = "Tienda"
 	tienda.pressed.connect(_ir_tienda.bind("vehiculos"))
 	barra.add_child(tienda)
-	var marcador := _texto("Monedas: %d     Copas: %d oro · %d plata · %d bronce" % [
-		Datos.monedas, Datos.copas[0], Datos.copas[1], Datos.copas[2]], 20, Color.WHITE)
+	var marcador := _texto("Monedas: %d     Trofeos: %d oro · %d plata · %d bronce     Copas: %d" % [
+		Datos.monedas, Datos.trofeos[0], Datos.trofeos[1], Datos.trofeos[2], Datos.copas[0] + Datos.copas[1] + Datos.copas[2]], 19, Color.WHITE)
 	marcador.size_flags_horizontal = SIZE_EXPAND_FILL
 	barra.add_child(marcador)
 	# En navegador y iPhone las apps no se cierran desde un botón.
@@ -58,6 +58,18 @@ func _ready() -> void:
 	lados.add_child(columna)
 	columna.add_child(_texto("ICIUHCA EHÉCATL", 58, NARANJA))
 	columna.add_child(_texto("Viento Veloz", 22, CELESTE))
+	var nombre := LineEdit.new()
+	nombre.name = "Nombre"
+	nombre.placeholder_text = "Escribe tu nombre"
+	nombre.text = Datos.nombre
+	nombre.max_length = 14
+	nombre.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nombre.custom_minimum_size = Vector2(300, 40)
+	nombre.size_flags_horizontal = SIZE_SHRINK_CENTER
+	nombre.text_changed.connect(func(escrito: String):
+		Datos.nombre = escrito.strip_edges()
+		Datos.guardar_progreso())
+	columna.add_child(nombre)
 
 	# La pista, el horario y la clase de vehículo los pone el juego.
 	var n := Datos.nivel
