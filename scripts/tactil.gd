@@ -37,7 +37,7 @@ func _crear(accion: String, texto: String, r: int) -> void:
 	var boton := TouchScreenButton.new()
 	boton.action = accion
 	boton.texture_normal = _circulo(r, Color(1, 1, 1, 0.22))
-	boton.texture_pressed = _circulo(r, Color(1, 0.6, 0.05, 0.65))
+	boton.texture_pressed = _circulo(r, Color(0.12, 0.78, 0.82, 0.65))
 	# Permite deslizar el dedo de un botón a otro (izquierda <-> derecha).
 	boton.passby_press = true
 

@@ -15,6 +15,7 @@ const CLASES: Array[String] = ["deportivo", "todoterreno", "formula", "moto", "j
 const TITULO_CLASE := {"deportivo": "Deportivos", "todoterreno": "Camionetas", "formula": "Fórmulas",
 	"moto": "Motos", "jet": "Jets", "helicoptero": "Helicópteros"}
 const NARANJA := Color(1, 0.65, 0.1)
+const TURQUESA := Color(0.12, 0.78, 0.82)    # botones marcados y con foco
 const CELESTE := Color(0.62, 0.76, 0.92)
 
 # La tienda abre en la clase y sección que se pidieron.
@@ -36,7 +37,7 @@ func _ready() -> void:
 	barra.mouse_filter = MOUSE_FILTER_IGNORE
 	var tienda := _boton("TIENDA", Vector2(204, 52))
 	tienda.name = "Tienda"
-	_pintar(tienda, Color(0.93, 0.45, 0.04, 0.95))
+	_pintar(tienda, Color(0.02, 0.46, 0.55, 0.95))
 	tienda.pressed.connect(_ir_tienda.bind("vehiculos"))
 	barra.add_child(tienda)
 	var hueco := Control.new()
@@ -77,7 +78,7 @@ func _ready() -> void:
 	cabecera.add_child(nombre)
 
 	var columna := VBoxContainer.new()
-	columna.add_theme_constant_override("separation", 10)
+	columna.add_theme_constant_override("separation", 26)
 	columna.alignment = BoxContainer.ALIGNMENT_END
 	columna.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(columna)
@@ -88,10 +89,11 @@ func _ready() -> void:
 	var n := Datos.nivel
 	var carrera := _boton("CARRERA  ·  Nivel %d  ·  Copa %d\n%s  ·  Solo %s" % [
 		n + 1, Datos.copa_de(n), Datos.PAISAJES[Datos.paisaje_de(n)].nombre,
-		Datos.NOMBRE_CLASE[Datos.clase_de(n)]], Vector2(600, 84))
+		Datos.NOMBRE_CLASE[Datos.clase_de(n)]], Vector2(430, 62))
+	carrera.add_theme_font_size_override("font_size", 17)
 	carrera.size_flags_horizontal = SIZE_SHRINK_CENTER
 	carrera.name = "Carrera"
-	_pintar(carrera, Color(0.93, 0.45, 0.04))
+	_pintar(carrera, Color(0.02, 0.46, 0.55))
 	carrera.pressed.connect(func():
 		Datos.preparar_carrera()
 		get_tree().change_scene_to_file(PISTA))
@@ -243,12 +245,12 @@ func _fondo(padre: Control) -> void:
 func _tema() -> Theme:
 	var tema := Theme.new()
 	for estado in [["normal", Color(1, 1, 1, 0.09)], ["hover", Color(1, 1, 1, 0.19)],
-			["pressed", Color(1, 0.65, 0.1, 0.55)], ["disabled", Color(1, 1, 1, 0.03)]]:
+			["pressed", Color(0.12, 0.78, 0.82, 0.55)], ["disabled", Color(1, 1, 1, 0.03)]]:
 		tema.set_stylebox(estado[0], "Button", _caja_estilo(estado[1]))
 	var foco := _caja_estilo(Color(0, 0, 0, 0))
 	foco.draw_center = false
 	foco.set_border_width_all(2)
-	foco.border_color = NARANJA
+	foco.border_color = TURQUESA
 	tema.set_stylebox("focus", "Button", foco)
 	return tema
 
@@ -317,7 +319,7 @@ func _opcion(texto: String, tamano: Vector2, marcada: bool, grupo: ButtonGroup) 
 	var boton := _boton(texto, tamano)
 	boton.toggle_mode = true
 	boton.button_group = grupo
-	var marcado := _caja_estilo(NARANJA)
+	var marcado := _caja_estilo(TURQUESA)
 	boton.add_theme_stylebox_override("pressed", marcado)
 	boton.add_theme_stylebox_override("hover_pressed", marcado)
 	boton.add_theme_color_override("font_pressed_color", Color.BLACK)
