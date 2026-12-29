@@ -18,6 +18,9 @@ const SUELOS := {
 	"sonora": [Color(0.62, 0.4, 0.22), Color(0.82, 0.63, 0.38), Color(0.25, 0.45, 0.22)],
 	"nevado": [Color(0.55, 0.5, 0.48), Color(0.88, 0.92, 1.0), Color(0.16, 0.32, 0.27)],
 	"montana": [Color(0.44, 0.3, 0.2), Color(0.45, 0.42, 0.33), Color(0.13, 0.3, 0.2)],
+	"canon": [Color(0.55, 0.27, 0.15), Color(0.72, 0.4, 0.22), Color(0.3, 0.42, 0.2)],
+	"volcan": [Color(0.27, 0.22, 0.2), Color(0.17, 0.14, 0.14), Color(0.16, 0.2, 0.16)],
+	"selva": [Color(0.42, 0.28, 0.16), Color(0.14, 0.38, 0.15), Color(0.07, 0.3, 0.12)],
 }
 
 
@@ -40,6 +43,7 @@ class Vehiculo extends CharacterBody3D:
 	var salto_nitro := false # despegó con nitro
 	var alto := 0.0          # máxima altura del salto
 	var llegada := 0.0
+	var fuerte := false      # el rival que en esta carrera sí puede ganarte
 	var nombre := ""
 	var ruedas: Array = []
 
@@ -69,7 +73,7 @@ func _ready() -> void:
 	moto = Datos.modo_cross == "moto"
 	_fase = randf() * TAU
 	_salto = randf_range(55.0, 80.0)
-	_lugar = ["bosque", "sonora", "nevado", "montana"].pick_random()
+	_lugar = Datos.lugar_nuevo(SUELOS.keys())
 	_hora = randi() % Datos.HORARIOS.size()
 	var clima := Datos.clima_para(_lugar)
 	_crear_mundo(_hora, clima, 450.0, 0.7)
@@ -102,11 +106,16 @@ func _ready() -> void:
 	jugador.nombre = "TÚ"
 	jugador.add_child(Sonido.new())
 	var colores := [Color(0.1, 0.45, 0.95), Color(0.95, 0.4, 0.05), Color(0.6, 0.15, 0.75)]
+	var tuya: float = ajustes.velocidad_maxima
+	var factores := Datos.factores_rivales(3, randf())
 	for k in 3:
 		var rival := _crear_vehiculo(Datos.AUTOS[i].tipo, colores[k], [2.0, -5.0, 5.0][k])
-		# Como tu vehículo de fábrica, un poco menos: se ganan con nitro y mejoras.
-		rival.velocidad_maxima = Datos.AUTOS[i].ajustes.get("velocidad_maxima", 30.0) * (1.02 - k * 0.05)
+		# Se miden contra tu vehículo con mejoras; a veces uno sale fuerte.
+		rival.velocidad_maxima = tuya * factores[k][0]
+		rival.fuerte = factores[k][1]
 		rival.nombre = NOMBRES[k]
+		if Datos.HORARIOS[_hora].noche:
+			Efectos.haces(rival, -1.4, 0.0 if moto else 0.65)
 		rivales.append(rival)
 
 	var letreros := {"tactil_drift": "PIRUETA" if moto else "FRENO\nMANO"}
@@ -148,17 +157,39 @@ func suelo(s: float) -> float:
 	var suave := clampf((s - 25.0) / 50.0, 0.0, 1.0) * clampf((LARGO - s) / 50.0, 0.0, 1.0)
 	var h := 0.0
 	if moto:
-		# Lomas suaves y rampas de salto cada 65 m.
 		h = sin(s * 0.022 + _fase) * 2.0 + sin(s * 0.19) * 0.22
-		var t := fposmod(s, _salto)
-		if t > 40.0 and t < 50.0:
-			h += (t - 40.0) / 10.0 * 2.8
-		elif t >= 50.0 and t < 52.5:
-			h += (52.5 - t) / 2.5 * 2.8
 	else:
 		# Montaña: subidas largas, bajadas y piedras.
-		h = sin(s * 0.019 + _fase) * 6.0 + sin(s * 0.051 + _fase * 3.0) * 2.4 + sin(s * 0.23) * 0.35
-	return h * suave
+		h = sin(s * 0.019 + _fase) * 5.0 + sin(s * 0.051 + _fase * 3.0) * 2.0 + sin(s * 0.23) * 0.35
+	return (h + _obstaculo(s) * (1.0 if moto else 0.8)) * suave
+
+
+# Cada tramo trae algo distinto, revuelto en cada partida.
+func _obstaculo(s: float) -> float:
+	var t := fposmod(s, _salto)
+	var h := 0.0
+	# Montañita corta al empezar el tramo.
+	if t > 4.0 and t < 16.0:
+		h += 1.6 * pow(sin(PI * (t - 4.0) / 12.0), 2.0)
+	match absi(hash([floori(s / _salto), int(_fase * 1000.0)])) % 4:
+		0:   # rampa grande
+			if t > 36.0 and t < 48.0:
+				h += (t - 36.0) / 12.0 * 3.4
+			elif t >= 48.0 and t < 51.0:
+				h += (51.0 - t) / 3.0 * 3.4
+		1:   # cerro redondo
+			if t > 22.0 and t < 52.0:
+				h += 4.6 * pow(sin(PI * (t - 22.0) / 30.0), 2.0)
+		2:   # dos saltos seguidos
+			for inicio: float in [22.0, 40.0]:
+				if t > inicio and t < inicio + 8.0:
+					h += (t - inicio) / 8.0 * 2.4
+				elif t >= inicio + 8.0 and t < inicio + 10.0:
+					h += (inicio + 10.0 - t) / 2.0 * 2.4
+		3:   # seguidilla de lomitas
+			if t > 22.0 and t < 53.0:
+				h += 1.3 * absf(sin((t - 22.0) * PI / 7.75))
+	return h
 
 
 func _mundo(s: float, x: float, y: float) -> Vector3:
@@ -207,7 +238,7 @@ func _crear_terreno() -> void:
 func _crear_horizonte() -> void:
 	var azar := RandomNumberGenerator.new()
 	azar.randomize()
-	var roca: Color = Color(0.68, 0.36, 0.22) if _lugar == "sonora" else SUELOS[_lugar][2]
+	var roca: Color = Color(0.68, 0.36, 0.22) if _lugar in ["sonora", "canon"] else SUELOS[_lugar][2]
 	var nevada := _lugar in ["nevado", "montana"]
 	for i in 26:
 		var alto := azar.randf_range(50.0, 120.0)
@@ -293,7 +324,7 @@ func _physics_process(delta: float) -> void:
 		var r := rivales[k]
 		# Si va muy adelante afloja un poco; si va atrás, aprieta.
 		var meta := sin(tiempo * 0.6 + k * 2.0) * 4.0
-		var quiere := r.rapidez < r.velocidad_maxima * clampf(1.0 - (r.s - jugador.s) * 0.0015, 0.95, 1.04)
+		var quiere := r.rapidez < r.velocidad_maxima * clampf(1.0 - (r.s - jugador.s) * 0.0015, 0.99 if r.fuerte else 0.94, 1.04)
 		_mover(r, delta, quiere, false, clampf(meta - r.x, -1.0, 1.0), false, false, false)
 
 	_seguir(delta)
@@ -324,14 +355,14 @@ func _mover(v: Vehiculo, delta: float, gas: bool, freno: bool, lado: float, piru
 	var tope := v.velocidad_maxima
 	if v.nitro <= 0.0:
 		v.agotado = true
-	elif v.nitro >= 0.25:
+	elif v.nitro >= 0.3 and not turbo:
 		v.agotado = false
 	v.turbo = turbo and gas and not v.agotado
 	if v.turbo:
 		tope *= 1.35
 		v.nitro = maxf(v.nitro - gasto_nitro * delta, 0.0)
 	else:
-		v.nitro = minf(v.nitro + recarga * delta, 1.0)
+		v.nitro = minf(v.nitro + recarga * 0.35 * delta, 1.0)
 	if not v.en_aire:
 		var empuje := aceleracion * (1.8 if v.turbo else 1.0)
 		if gas:

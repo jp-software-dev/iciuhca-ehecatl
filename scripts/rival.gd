@@ -15,6 +15,7 @@ var en_atajo := false
 # Personalidad: la pone competencia.gd.
 var nombre := ""
 var habilidad := 0.5     # 0 a 1: frena más tarde y traza mejor las curvas
+var fuerte := false      # el que en esta carrera sí puede ganarte
 var ventaja := 0.0       # metros por delante del jugador (negativo = detrás)
 var nitro := 0.5
 var usando_nitro := false
@@ -45,7 +46,7 @@ func avanzar(delta: float, otros: Array) -> void:
 		return
 	# Lee la pista por delante: frena justo a tiempo para cada curva.
 	# Si va muy adelante afloja un poco y si va atrás aprieta (carreras cerradas).
-	var tope := velocidad_maxima * clampf(1.0 - ventaja * 0.0012, 0.94, 1.03)
+	var tope := velocidad_maxima * clampf(1.0 - ventaja * 0.0012, 0.99 if fuerte else 0.94, 1.03)
 	var meta := tope
 	var curva := 0.0   # hacia qué lado gira la próxima curva
 	for lejos: float in [4.0, 12.0, 22.0, 34.0]:
@@ -61,12 +62,12 @@ func avanzar(delta: float, otros: Array) -> void:
 	_carril_meta = curva * 3.6 * habilidad if curva != 0.0 else _carril_casa
 
 	# Nitro solo en rectas.
-	usando_nitro = curva == 0.0 and nitro > (0.0 if usando_nitro else 0.6)
+	usando_nitro = curva == 0.0 and nitro > (0.0 if usando_nitro else (0.3 if fuerte else 0.6))
 	if usando_nitro:
 		nitro = maxf(nitro - 0.4 * delta, 0.0)
 		meta *= 1.18
 	else:
-		nitro = minf(nitro + (0.03 + 0.05 * habilidad) * delta, 1.0)
+		nitro = minf(nitro + (0.012 + 0.018 * habilidad) * delta, 1.0)
 
 	# Rebasa: si tiene a alguien delante en su carril, busca el hueco.
 	for otro in otros:

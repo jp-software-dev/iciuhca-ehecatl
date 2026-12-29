@@ -5,7 +5,7 @@ extends "res://scripts/modo.gd"
 const Sonido := preload("res://scripts/sonido_aire.gd")
 const Efectos := preload("res://scripts/efectos.gd")
 const Mira := preload("res://scripts/mira.gd")
-const VIDA_BASE := 120
+const VIDA_BASE := 120      # en dificultad normal
 const NUCLEO := Vector3(0, 48, 0)   # punto débil: la esfera roja de la antena
 const COLOR_ALIADO := [Color(0.1, 0.45, 0.95), Color(0.1, 0.7, 0.75), Color(0.2, 0.65, 0.3), Color(0.85, 0.85, 0.9)]
 const COLOR_ENEMIGO := Color(0.75, 0.1, 0.08)
@@ -28,6 +28,10 @@ var jugador: Nave
 var aliados: Array[Nave] = []
 var enemigos: Array[Nave] = []
 var vida_base := VIDA_BASE
+var vida_maxima := VIDA_BASE
+var _dificultad := "Normal"
+var _fuerza := 1.0
+var _lado_canon := 1.0
 var derribos := 0              # los tuyos
 var derribos_equipo := 0
 var misiles := 8
@@ -63,7 +67,8 @@ func _ready() -> void:
 	Datos.cargar_progreso()
 	heli = Datos.modo_aire == "helicoptero"
 	base = Vector3(0, 0, -1600 if heli else -2800)
-	_lugar = ["montana", "oaxaca", "sonora", "nevado", "ciudad"].pick_random()
+	_lugar = Datos.lugar_nuevo(LUGARES.keys())
+	_sortear_dificultad()
 	var hora := randi() % Datos.HORARIOS.size()
 	_noche = Datos.HORARIOS[hora].noche
 	_crear_mundo(hora, Datos.clima_para(_lugar), 1600.0, 0.3)
@@ -109,7 +114,7 @@ func _ready() -> void:
 	_arma.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_arma.offset_top = -70
 	_arma.offset_bottom = -12
-	_avisar("Espacio: disparar  ·  Q: misiles", 3.0)
+	_avisar("Nivel %d  ·  %s" % [Datos.nivel_aire + 1, _dificultad], 3.0)
 	_marcadores()
 	_seguir(100.0)
 
@@ -122,7 +127,27 @@ const LUGARES := {
 	"sonora": [Color(0.76, 0.55, 0.32), "arena", Color(0.68, 0.36, 0.22), false, 150],
 	"nevado": [Color(0.86, 0.9, 0.97), "nieve", Color(0.45, 0.5, 0.6), true, 700],
 	"ciudad": [Color(0.3, 0.31, 0.33), "asfalto", Color(0.3, 0.38, 0.32), false, 0],
+	"selva": [Color(0.13, 0.33, 0.14), "pasto", Color(0.1, 0.36, 0.16), false, 2200],
+	"canon": [Color(0.66, 0.36, 0.2), "tierra", Color(0.72, 0.32, 0.18), false, 60],
+	"volcan": [Color(0.15, 0.12, 0.12), "roca", Color(0.22, 0.16, 0.16), false, 0],
+	"islas": [Color(0.8, 0.7, 0.5), "arena", Color(0.18, 0.44, 0.22), false, 0],
 }
+
+
+# Cada misión sale con su dificultad; además sube con las que ya ganaste.
+func _sortear_dificultad() -> void:
+	var suerte := randf()
+	var elegida: Array = ["Fácil", 0.7]
+	if suerte > 0.92:
+		elegida = ["Extrema", 1.65]
+	elif suerte > 0.75:
+		elegida = ["Difícil", 1.3]
+	elif suerte > 0.25:
+		elegida = ["Normal", 1.0]
+	_dificultad = elegida[0]
+	_fuerza = elegida[1] * (1.0 + mini(Datos.nivel_aire, 30) * 0.02)
+	vida_maxima = roundi(VIDA_BASE * (0.6 + 0.4 * _fuerza))
+	vida_base = vida_maxima
 
 
 func _crear_paisaje() -> void:
@@ -130,6 +155,8 @@ func _crear_paisaje() -> void:
 	var largo := -base.z + 3400.0
 	var piso := _bloque(self, Vector3(2600, 2, largo), Vector3(0, -1, base.z / 2.0 - 300.0), datos[0])
 	piso.material_override = Materiales.suelo(datos[1], datos[0])
+	if _lugar == "islas":
+		add_child(Materiales.agua(2600.0, largo, Vector3(0.0, 0.7, base.z / 2.0 - 300.0)))
 	var mar := _lugar == "oaxaca"
 	if mar:
 		add_child(Materiales.agua(1000.0, largo, Vector3(-640.0, 0.7, base.z / 2.0 - 300.0)))
@@ -162,6 +189,35 @@ func _crear_paisaje() -> void:
 	_sembrar(cono(6), arboles, Color(0.86, 0.9, 0.95) if _lugar == "nevado" else Color(0.1, 0.32, 0.15))
 	if _lugar == "ciudad":
 		_crear_manzanas(azar)
+	elif _lugar == "canon":
+		# Mesetas cerca del recorrido: se vuela entre paredes.
+		var mesas: Array[Transform3D] = []
+		for i in 70:
+			var alto := azar.randf_range(25.0, 70.0)
+			mesas.append(Transform3D(Basis().scaled(Vector3(alto * 1.3, alto, alto * 1.3)),
+				Vector3(azar.randf_range(100.0, 220.0) * (1.0 if i % 2 == 0 else -1.0), alto / 2.0 - 4.0, azar.randf_range(base.z - 300.0, 100.0))))
+		_montes(Materiales.montana(1, datos[2], false), mesas)
+	elif _lugar == "volcan":
+		var lava: Array[Transform3D] = []
+		for i in 140:
+			var r := azar.randf_range(8.0, 28.0)
+			lava.append(Transform3D(Basis().scaled(Vector3(r, 0.4, r)),
+				Vector3(azar.randf_range(-250.0, 250.0), 0.1, azar.randf_range(base.z - 300.0, 100.0))))
+		_sembrar(cono(10, 0.8), lava, Color(1.0, 0.4, 0.04))
+		(get_child(get_child_count() - 1) as MultiMeshInstance3D).material_override = material(Color(1.0, 0.45, 0.05), true)
+	elif _lugar == "islas":
+		var islas: Array[Transform3D] = []
+		var palmas: Array[Transform3D] = []
+		for i in 90:
+			var r := azar.randf_range(20.0, 70.0)
+			var p := Vector3(azar.randf_range(-280.0, 280.0), 0.8, azar.randf_range(base.z - 300.0, 150.0))
+			islas.append(Transform3D(Basis().scaled(Vector3(r, 1.6, r)), p))
+			for k in 6:
+				var alto := azar.randf_range(4.0, 8.0)
+				palmas.append(Transform3D(Basis().scaled(Vector3(alto * 0.8, alto, alto * 0.8)),
+					p + Vector3(azar.randf_range(-r, r) * 0.25, alto / 2.0, azar.randf_range(-r, r) * 0.25)))
+		_sembrar(cono(14, 0.6), islas, datos[0])
+		_sembrar(cono(6), palmas, datos[2])
 
 
 func _montes(malla: Mesh, lugares: Array[Transform3D]) -> void:
@@ -274,7 +330,7 @@ func _crear_artilleria() -> void:
 	while z > base.z + 150.0:
 		var tanque := Nave.new()
 		tanque.terrestre = true
-		tanque.vida = 70.0
+		tanque.vida = 50.0 + 20.0 * _fuerza
 		tanque.recarga = randf_range(1.0, 3.0)
 		tanque.position = Vector3(lado * randf_range(15.0, 70.0), 2.0, z + randf_range(-40.0, 40.0))
 		add_child(tanque)
@@ -290,16 +346,20 @@ func _crear_nave(tipo: String, color: Color, variante := 0) -> Nave:
 	var nave := Nave.new()
 	add_child(nave)
 	Modelos.armar(nave, tipo, material(color), variante)
+	if _noche:
+		var ancho := 1.3 if heli else 2.7
+		_bloque(nave, Vector3.ONE * 0.22, Vector3(-ancho, -0.1 if not heli else -0.35, 1.0), Color(1.0, 0.15, 0.1), true)
+		_bloque(nave, Vector3.ONE * 0.22, Vector3(ancho, -0.1 if not heli else -0.35, 1.0), Color(0.15, 1.0, 0.3), true)
 	return nave
 
 
 func _oleada() -> void:
 	var cazas := enemigos.filter(func(e: Nave): return not e.terrestre).size()
-	for k in mini(3, 8 - cazas):
+	for k in mini(roundi(1.6 + 1.4 * _fuerza), 9 - cazas):
 		var caza := _crear_nave(_tipo, COLOR_ENEMIGO)
 		caza.position = Vector3(randf_range(-90.0, 90.0), randf_range(20.0, 55.0), jugador.position.z - 330.0 - k * 30.0)
 		caza.rumbo = PI
-		caza.vida = 45.0
+		caza.vida = 30.0 + 15.0 * _fuerza
 		caza.rapidez = _datos_nave.velocidad_maxima * 0.45
 		caza.recarga = randf_range(0.5, 2.0)
 		enemigos.append(caza)
@@ -334,9 +394,10 @@ func _volar(delta: float) -> void:
 	var sube := float(_pulsa([KEY_W, KEY_UP], "tactil_acelerar")) - float(_pulsa([KEY_S, KEY_DOWN], "tactil_frenar"))
 	if _nitro <= 0.0:
 		_agotado = true
-	elif _nitro >= 0.25:
+	var pide := _pulsa([KEY_SHIFT, KEY_N], "tactil_nitro")
+	if _nitro >= 0.3 and not pide:
 		_agotado = false
-	var turbo := _pulsa([KEY_SHIFT, KEY_N], "tactil_nitro") and not _agotado
+	var turbo := pide and not _agotado
 	# El helicóptero puede frenar hasta quedar quieto.
 	var frena := heli and Input.is_physical_key_pressed(KEY_X)
 
@@ -344,7 +405,7 @@ func _volar(delta: float) -> void:
 	jugador.inclinacion = move_toward(jugador.inclinacion, sube * 0.5, 1.8 * delta)
 	var meta: float = _datos_nave.velocidad_maxima * (1.4 if turbo else 1.0) * (0.0 if frena else 1.0)
 	jugador.rapidez = move_toward(jugador.rapidez, meta, 30.0 * delta)
-	_nitro = clampf(_nitro + (-_datos_nave.gasto_nitro if turbo else _datos_nave.recarga_nitro) * delta, 0.0, 1.0)
+	_nitro = clampf(_nitro + (-_datos_nave.gasto_nitro if turbo else _datos_nave.recarga_nitro * 0.35) * delta, 0.0, 1.0)
 	_avanzar(jugador, delta, lado)
 
 	var cambia := _pulsa([KEY_Q, KEY_E], "tactil_reiniciar")
@@ -374,8 +435,15 @@ func _volar(delta: float) -> void:
 		else:
 			jugador.recarga = 1.0 / _datos_nave.cadencia
 			# Con el blanco fijado las balas lo siguen un poco.
-			_bala(jugador.position - jugador.basis.z * 3.0, _apuntar() * 320.0, true, 12.0,
-				_blanco if _fijado >= 1.0 else null, true)
+			_lado_canon = -_lado_canon
+			var boca := jugador.position + jugador.basis * Vector3(1.6 * _lado_canon, -0.2, -2.5)
+			var fijo := _fijado >= 1.0
+			# Fijado: salen abiertas y se cierran sobre el blanco.
+			var sale := -jugador.basis.z
+			if fijo:
+				sale = (_apuntar() + jugador.basis.x * 0.12 * _lado_canon).normalized()
+			_bala(boca, sale * 320.0, true, 12.0, _blanco if fijo else null, true)
+			_estallar(boca, 0.7)
 			_sonido.tocar("disparo")
 
 
@@ -393,12 +461,7 @@ func _avanzar(nave: Nave, delta: float, lado: float) -> void:
 # Los compañeros vuelan en formación contigo y disparan a lo que tengan cerca.
 func _volar_aliado(aliado: Nave, delta: float) -> void:
 	var lugar := jugador.position + Basis(Vector3.UP, jugador.rumbo) * FORMACION[aliados.find(aliado)]
-	if aliado.caida > 0.0:
-		aliado.caida -= delta
-		if aliado.caida <= 0.0:
-			aliado.visible = true
-			aliado.vida = 90.0
-			aliado.position = lugar + Vector3(0, 10, 80)
+	if not aliado.visible:
 		return
 	aliado.position = aliado.position.lerp(lugar + Vector3.UP * sin(tiempo * 1.4 + aliado.fase), 1.0 - exp(-2.0 * delta))
 	aliado.basis = jugador.basis
@@ -426,13 +489,15 @@ func _atacar(enemigo: Nave, delta: float) -> void:
 	if not enemigo.terrestre and (-enemigo.basis.z).angle_to(a_ti) > 0.45:
 		return
 	enemigo.recarga = randf_range(1.0, 2.2)
-	# A veces le tiran a tus compañeros.
+	enemigo.recarga /= _fuerza
+	# Casi la mitad de las veces van por tus compañeros.
 	var victima: Nave = jugador
-	if randf() < 0.35:
-		victima = aliados.pick_random()
+	var vivos := aliados.filter(func(n: Nave): return n.visible)
+	if vivos and randf() < 0.45:
+		victima = vivos.pick_random()
 	var origen := enemigo.position + Vector3.UP * (4.0 if enemigo.terrestre else 0.0)
-	var error := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.04
-	_bala(origen, ((victima.position - origen).normalized() + error).normalized() * 140.0, false, 3.0)
+	var error := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * (0.045 / _fuerza)
+	_bala(origen, ((victima.position - origen).normalized() + error).normalized() * 150.0, false, 3.0 * _fuerza)
 
 
 func _torres(delta: float) -> void:
@@ -444,7 +509,7 @@ func _torres(delta: float) -> void:
 		var origen := base + Vector3.UP * 30.0
 		var futuro := jugador.position - jugador.basis.z * jugador.rapidez * (a_ti.length() / 170.0)
 		var error := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.04
-		_bala(origen, ((futuro - origen).normalized() + error).normalized() * 170.0, false, 4.0)
+		_bala(origen, ((futuro - origen).normalized() + error).normalized() * 170.0, false, 4.0 * _fuerza)
 
 
 # El enemigo más centrado delante de la nave.
@@ -498,8 +563,11 @@ func _apuntar() -> Vector3:
 
 func _bala(donde: Vector3, velocidad: Vector3, aliada: bool, dano: float, blanco: Object = null, mia := false, misil := false) -> void:
 	var color := Color(1.0, 0.9, 0.3) if aliada else Color(1.0, 0.25, 0.2)
-	var nodo := _bloque(self, Vector3(1.0, 1.0, 4.0) if misil else Vector3(0.35, 0.35, 3.0), donde,
-		Color(1.0, 0.6, 0.1) if misil else color, true)
+	var forma := Vector3(1.0, 1.0, 4.0) if misil else Vector3(0.35, 0.35, 3.0)
+	if blanco != null and not misil:
+		forma = Vector3(0.45, 0.45, 7.0)   # trazadora
+		color = Color(1.0, 0.75, 0.15)
+	var nodo := _bloque(self, forma, donde, Color(1.0, 0.6, 0.1) if misil else color, true)
 	nodo.look_at(donde + velocidad)
 	_balas.append([nodo, velocidad, 3.0 if misil else 1.8, aliada, dano, blanco, mia])
 
@@ -511,7 +579,7 @@ func _mover_balas(delta: float) -> void:
 		# Los misiles (y las balas fijadas) persiguen a su blanco.
 		if is_instance_valid(bala[5]) and (bala[5] == _base_nodo or bala[5] in enemigos):
 			var rapidez: float = bala[1].length()
-			bala[1] = bala[1].normalized().slerp((_donde(bala[5]) - nodo.position).normalized(), 1.0 - exp(-6.0 * delta)) * rapidez
+			bala[1] = bala[1].normalized().slerp((_donde(bala[5]) - nodo.position).normalized(), 1.0 - exp(-(16.0 if bala[4] < 50.0 else 6.0) * delta)) * rapidez
 			nodo.look_at(nodo.position + bala[1])
 		var antes := nodo.position
 		nodo.position += bala[1] * delta
@@ -521,6 +589,9 @@ func _mover_balas(delta: float) -> void:
 			for enemigo in enemigos:
 				if _toca(antes, nodo.position, enemigo.position, 7.0 if enemigo.terrestre else 4.5):
 					choca = true
+					if bala[6]:
+						_estallar(nodo.position, 2.4)
+						_cuadro.golpe = 0.15
 					_herir(enemigo, bala[4], bala[6])
 					break
 			var d := nodo.position - base
@@ -548,11 +619,12 @@ func _mover_balas(delta: float) -> void:
 			for aliado in aliados:
 				if aliado.visible and _toca(antes, nodo.position, aliado.position, 3.5):
 					choca = true
-					aliado.vida -= bala[4] * 2.0
+					aliado.vida -= bala[4] * 1.6
 					if aliado.vida <= 0.0:
-						_estallar(aliado.position, 8.0)
+						_estallar(aliado.position, 12.0)
+						_sonido.tocar("explosion")
 						aliado.visible = false
-						aliado.caida = 10.0
+						_avisar("¡Derribaron a un compañero!", 1.5)
 					break
 		if choca or bala[2] <= 0.0 or nodo.position.y < 0.0:
 			if choca and bala[4] > 50.0:
@@ -594,6 +666,7 @@ func _danar_base(donde: Vector3, cuanto: int, _mia: bool) -> void:
 		for i in 6:
 			_estallar(base + Vector3(randf_range(-30, 30), randf_range(10, 35), randf_range(-30, 30)), 18.0)
 		_base_nodo.scale.y = 0.35
+		Datos.nivel_aire += 1
 		# El trofeo depende de cuánto destruiste tú.
 		var lugar := 1 if derribos >= 15 else (2 if derribos >= 8 else 3)
 		var premio := 200 + derribos * 30 + derribos_equipo * 5
@@ -633,7 +706,8 @@ func _marcadores() -> void:
 	var flecha := "▲" if absf(desvio) < 0.3 else ("◄" if desvio > 0.0 else "►")
 	_info.text = "Vida: %d\nNitro: %d%%\nBase %s  %d m\nBase enemiga: %d%%\nDerribos: %d  (equipo %d)" % [
 		maxi(0, int(jugador.vida)), int(_nitro * 100.0), flecha, int(distancia),
-		ceili(vida_base * 100.0 / VIDA_BASE), derribos, derribos_equipo]
+		ceili(vida_base * 100.0 / vida_maxima), derribos, derribos_equipo]
+	_info.text += "\nEquipo: %d de 4\nNivel %d  ·  %s" % [aliados.filter(func(n): return n.visible).size(), Datos.nivel_aire + 1, _dificultad]
 	_arma.text = "%s\nEspacio: disparar  ·  Q: cambiar arma  ·  Shift: turbo%s" % [
 		"MISILES  %d" % misiles if con_misiles else "METRALLETA  (misiles %d)" % misiles,
 		"  ·  X: frenar" if heli else ""]

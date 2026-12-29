@@ -59,3 +59,29 @@ static func nube(color: Color, tamano: float, cantidad: int, vida: float, rapide
 	p.scale_amount_max = 1.4
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
+
+
+# Haces de luz de los faros (sin luces reales: no pesan en el celular).
+static func haces(nodo: Node3D, frente := -2.0, separacion := 0.65) -> void:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_color = Color(1.0, 0.93, 0.7, 0.07)
+	var cono := CylinderMesh.new()
+	cono.top_radius = 0.12
+	cono.bottom_radius = 1.5
+	cono.height = 9.0
+	cono.radial_segments = 12
+	cono.rings = 0
+	cono.cap_top = false
+	cono.cap_bottom = false
+	for lado in [-separacion, separacion]:
+		var haz := MeshInstance3D.new()
+		haz.mesh = cono
+		haz.material_override = material
+		haz.position = Vector3(lado, -0.15, frente - 4.4)
+		haz.rotation_degrees = Vector3(86, 0, 0)
+		haz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		nodo.add_child(haz)
