@@ -1,9 +1,12 @@
 extends "res://scripts/modo.gd"
 
-# Modo aéreo (jets y helicópteros): carrera hasta la base enemiga, combate
-# con otros cazas y asalto a la base. Arcade: siempre se ve desde atrás.
+# Modo aéreo (jets y helicópteros): tu escuadrón de cinco avanza hasta la base
+# enemiga destruyendo cazas y artillería. Metralleta o misiles.
 const VIDA_BASE := 70
-const COLOR_RIVAL := [Color(0.8, 0.15, 0.1), Color(0.85, 0.5, 0.05), Color(0.55, 0.1, 0.6), Color(0.1, 0.1, 0.12)]
+const MISILES_MAXIMOS := 10
+const COLOR_ALIADO := [Color(0.1, 0.45, 0.95), Color(0.1, 0.7, 0.75), Color(0.2, 0.65, 0.3), Color(0.85, 0.85, 0.9)]
+const COLOR_ENEMIGO := Color(0.75, 0.1, 0.08)
+const FORMACION: Array[Vector3] = [Vector3(-16, 1, 10), Vector3(16, 1, 10), Vector3(-32, 3, 22), Vector3(32, 3, 22)]
 
 
 class Nave extends Node3D:
@@ -12,40 +15,47 @@ class Nave extends Node3D:
 	var inclinacion := 0.0    # subir (+) o bajar (-)
 	var rapidez := 0.0
 	var recarga := 0.0
-	var caida := 0.0          # segundos derribado
-	var llego := false
-	var carril := 0.0
+	var caida := 0.0          # segundos fuera (aliado derribado)
 	var fase := 0.0
+	var terrestre := false
 
 
 var heli := false
 var jugador: Nave
-var rivales: Array[Nave] = []
+var aliados: Array[Nave] = []
+var enemigos: Array[Nave] = []
 var vida_base := VIDA_BASE
-var derribos := 0
+var derribos := 0              # los tuyos
+var derribos_equipo := 0
+var misiles := MISILES_MAXIMOS
+var con_misiles := false
 var base := Vector3.ZERO
-var tiempo := -2.0
-var _balas: Array = []         # [nodo, velocidad, vida, del_jugador]
+var tiempo := -3.0
+var _balas: Array = []         # [nodo, velocidad, vida, aliada, daño, blanco, mia]
 var _base_nodo: Node3D
 var _mira: Label
+var _arma: Label
 var _datos_nave := {}
+var _tipo := "jet"
 var _nitro := 1.0
 var _recarga_torres := 2.0
-var _rumbo_antes := 0.0
-var _llegaron := 0             # rivales que llegaron antes que tú
-var _ya_llegue := false
+var _recarga_misil := 6.0
+var _siguiente_oleada := -150.0
+var _cambio_antes := false
 
 
 func _ready() -> void:
 	Datos.cargar_progreso()
 	heli = Datos.modo_aire == "helicoptero"
-	base = Vector3(0, 0, -900 if heli else -1700)
+	base = Vector3(0, 0, -1600 if heli else -2800)
 	var horario: Dictionary = Datos.HORARIOS[randi() % Datos.HORARIOS.size()]
 	_crear_mundo(horario.cielo, horario.ambiente, 900.0)
 	_crear_paisaje()
 	_crear_base()
+	_crear_artilleria()
 
 	var i: int = Datos.auto_de[Datos.modo_aire]
+	_tipo = Datos.AUTOS[i].tipo
 	_datos_nave = {"velocidad_maxima": 60.0, "agarre": 1.3, "vida": 100.0, "cadencia": 5.0,
 		"gasto_nitro": 0.3, "recarga_nitro": 0.06}
 	for p in Datos.AUTOS[i].ajustes:
@@ -57,48 +67,54 @@ func _ready() -> void:
 			var extra: float = mejora.extra * (0.1 if mejora.propiedad == "agarre" else 1.0)
 			_datos_nave[mejora.propiedad] += extra * Datos.nivel_mejora(i, m)
 
-	jugador = _crear_nave(Datos.AUTOS[i].tipo, Datos.color_de(i))
+	jugador = _crear_nave(_tipo, Datos.color_de(i), Datos.variante(i))
 	jugador.position = Vector3(0, 30, 0)
 	jugador.vida = _datos_nave.vida
-	for k in 4:
-		var rival := _crear_nave(Datos.AUTOS[i].tipo, COLOR_RIVAL[k])
-		rival.carril = [-30.0, 30.0, -60.0, 60.0][k]
-		rival.position = Vector3(rival.carril * 0.5, 30.0 + k * 3.0, -40.0 - k * 12.0)
-		rival.rapidez = _datos_nave.velocidad_maxima * (0.86 - k * 0.03)
-		rival.fase = k * 1.7
-		rivales.append(rival)
+	for k in FORMACION.size():
+		var aliado := _crear_nave(_tipo, COLOR_ALIADO[k])
+		aliado.position = jugador.position + FORMACION[k]
+		aliado.vida = 90.0
+		aliado.fase = k * 1.7
+		aliados.append(aliado)
 
-	_crear_interfaz({"tactil_acelerar": "SUBIR", "tactil_frenar": "BAJAR", "tactil_drift": "FUEGO"})
+	_crear_interfaz({"tactil_acelerar": "SUBIR", "tactil_frenar": "BAJAR", "tactil_drift": "FUEGO",
+		"tactil_reiniciar": "ARMA"})
 	_mira = _letrero(34)
 	_mira.text = "+"
-	_avisar("Destruye la base enemiga", 3.0)
+	_arma = _letrero(20)
+	_arma.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_arma.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_arma.offset_top = -70
+	_arma.offset_bottom = -12
+	_avisar("Espacio: disparar  ·  Q: misiles", 3.0)
+	_marcadores()
 	_seguir(100.0)
 
 
 # ---------- Construcción ----------
 func _crear_paisaje() -> void:
-	_bloque(self, Vector3(2400, 2, 3400), Vector3(0, -1, -800), Color(0.24, 0.42, 0.24))
+	_bloque(self, Vector3(2400, 2, 4400), Vector3(0, -1, -1300), Color(0.24, 0.42, 0.24))
 	var azar := RandomNumberGenerator.new()
-	azar.seed = 31
+	azar.randomize()
 	var montanas: Array[Transform3D] = []
 	var nieve: Array[Transform3D] = []
 	var arboles: Array[Transform3D] = []
 	var nubes: Array[Transform3D] = []
-	for i in 90:
-		var x := azar.randf_range(130.0, 700.0) * (1.0 if i % 2 == 0 else -1.0)
-		var z := azar.randf_range(-2300.0, 300.0)
+	for i in 130:
+		var x := azar.randf_range(150.0, 700.0) * (1.0 if i % 2 == 0 else -1.0)
+		var z := azar.randf_range(base.z - 500.0, 300.0)
 		var alto := azar.randf_range(30.0, 120.0)
 		montanas.append(Transform3D(Basis().scaled(Vector3(alto * 1.7, alto, alto * 1.7)), Vector3(x, alto / 2.0, z)))
 		if alto > 75.0:
 			nieve.append(Transform3D(Basis().scaled(Vector3(alto * 0.45, alto * 0.27, alto * 0.45)), Vector3(x, alto * 0.87, z)))
-	for i in 700:
+	for i in 1100:
 		var alto := azar.randf_range(4.0, 9.0)
 		arboles.append(Transform3D(Basis().scaled(Vector3(alto * 0.7, alto, alto * 0.7)),
-			Vector3(azar.randf_range(-200.0, 200.0), alto / 2.0, azar.randf_range(base.z - 300.0, 200.0))))
-	for i in 70:
+			Vector3(azar.randf_range(-220.0, 220.0), alto / 2.0, azar.randf_range(base.z - 300.0, 200.0))))
+	for i in 100:
 		var t := Vector3(azar.randf_range(20.0, 50.0), azar.randf_range(5.0, 10.0), azar.randf_range(15.0, 30.0))
 		nubes.append(Transform3D(Basis().scaled(t),
-			Vector3(azar.randf_range(-400.0, 400.0), azar.randf_range(110.0, 170.0), azar.randf_range(-2300.0, 200.0))))
+			Vector3(azar.randf_range(-400.0, 400.0), azar.randf_range(120.0, 180.0), azar.randf_range(base.z - 500.0, 200.0))))
 	_sembrar(cono(7), montanas, Color(0.33, 0.36, 0.34))
 	_sembrar(cono(7), nieve, Color(0.94, 0.95, 0.98))
 	_sembrar(cono(6), arboles, Color(0.1, 0.32, 0.15))
@@ -121,11 +137,44 @@ func _crear_base() -> void:
 			_bloque(_base_nodo, Vector3(3, 3, 8), Vector3(x, 22, z), Color(0.1, 0.1, 0.1))
 
 
-func _crear_nave(tipo: String, color: Color) -> Nave:
+# Tanques y cañones repartidos por el camino.
+func _crear_artilleria() -> void:
+	var z := -260.0
+	var lado := 1.0
+	while z > base.z + 150.0:
+		var tanque := Nave.new()
+		tanque.terrestre = true
+		tanque.vida = 70.0
+		tanque.recarga = randf_range(1.0, 3.0)
+		tanque.position = Vector3(lado * randf_range(15.0, 70.0), 2.0, z + randf_range(-40.0, 40.0))
+		add_child(tanque)
+		_bloque(tanque, Vector3(7, 3, 9), Vector3.ZERO, Color(0.35, 0.3, 0.18))
+		_bloque(tanque, Vector3(4, 2.4, 4), Vector3(0, 2.6, 0), COLOR_ENEMIGO)
+		_bloque(tanque, Vector3(0.8, 0.8, 6), Vector3(0, 3.4, 3.5), Color(0.1, 0.1, 0.1))
+		enemigos.append(tanque)
+		z -= 150.0
+		lado = -lado
+
+
+func _crear_nave(tipo: String, color: Color, variante := 0) -> Nave:
 	var nave := Nave.new()
 	add_child(nave)
-	Modelos.armar(nave, tipo, material(color))
+	Modelos.armar(nave, tipo, material(color), variante)
 	return nave
+
+
+func _oleada() -> void:
+	var cazas := enemigos.filter(func(e: Nave): return not e.terrestre).size()
+	for k in mini(3, 8 - cazas):
+		var caza := _crear_nave(_tipo, COLOR_ENEMIGO)
+		caza.position = Vector3(randf_range(-90.0, 90.0), randf_range(20.0, 55.0), jugador.position.z - 330.0 - k * 30.0)
+		caza.rumbo = PI
+		caza.vida = 45.0
+		caza.rapidez = _datos_nave.velocidad_maxima * 0.45
+		caza.recarga = randf_range(0.5, 2.0)
+		enemigos.append(caza)
+	if cazas < 8:
+		_avisar("¡Enemigos al frente!", 1.2)
 
 
 # ---------- Vuelo ----------
@@ -135,8 +184,13 @@ func _physics_process(delta: float) -> void:
 	if tiempo < 0.0 or terminado:
 		return
 	_volar(delta)
-	for rival in rivales:
-		_volar_rival(rival, delta)
+	if jugador.position.z < _siguiente_oleada and jugador.position.z > base.z + 350.0:
+		_siguiente_oleada -= 260.0 if heli else 360.0
+		_oleada()
+	for aliado in aliados:
+		_volar_aliado(aliado, delta)
+	for enemigo in enemigos:
+		_atacar(enemigo, delta)
 	_torres(delta)
 	_mover_balas(delta)
 	_seguir(delta)
@@ -157,133 +211,191 @@ func _volar(delta: float) -> void:
 	_nitro = clampf(_nitro + (-_datos_nave.gasto_nitro if turbo else _datos_nave.recarga_nitro) * delta, 0.0, 1.0)
 	_avanzar(jugador, delta, lado)
 
+	var cambia := _pulsa([KEY_Q, KEY_E], "tactil_reiniciar")
+	if cambia and not _cambio_antes:
+		con_misiles = not con_misiles
+		_avisar("MISILES" if con_misiles else "METRALLETA", 0.8)
+	_cambio_antes = cambia
+
+	if misiles < MISILES_MAXIMOS:
+		_recarga_misil -= delta
+		if _recarga_misil <= 0.0:
+			_recarga_misil = 5.0
+			misiles += 1
+
 	jugador.recarga -= delta
-	if _pulsa([KEY_SPACE, KEY_J], "tactil_drift") and jugador.recarga <= 0.0:
-		jugador.recarga = 1.0 / _datos_nave.cadencia
-		_disparar(jugador, _apuntar(), true)
+	var dispara := _pulsa([KEY_SPACE, KEY_J], "tactil_drift") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if dispara and jugador.recarga <= 0.0:
+		if con_misiles:
+			if misiles > 0:
+				misiles -= 1
+				jugador.recarga = 0.7
+				var blanco := _buscar(jugador, 450.0, 0.5)
+				_bala(jugador.position - jugador.basis.z * 4.0, -jugador.basis.z * 150.0, true, 90.0, blanco, true, true)
+		else:
+			jugador.recarga = 1.0 / _datos_nave.cadencia
+			_bala(jugador.position - jugador.basis.z * 3.0, _apuntar() * 320.0, true, 12.0, null, true)
 
 
 func _avanzar(nave: Nave, delta: float, lado: float) -> void:
 	var frente := Basis(Vector3.UP, nave.rumbo) * Basis(Vector3.RIGHT, nave.inclinacion) * Vector3.FORWARD
 	nave.position += frente * nave.rapidez * delta
 	nave.position.x = clampf(nave.position.x, -320.0, 320.0)
-	nave.position.y = clampf(nave.position.y, 8.0, 100.0)
+	nave.position.y = clampf(nave.position.y, 10.0, 100.0)
 	nave.position.z = clampf(nave.position.z, base.z - 350.0, 250.0)
 	var banqueo := lado * (0.25 if heli else 0.8)
 	var pico := nave.inclinacion - (nave.rapidez * 0.004 if heli else 0.0)
 	nave.basis = Basis(Vector3.UP, nave.rumbo) * Basis(Vector3.RIGHT, pico) * Basis(Vector3.BACK, banqueo)
 
 
-func _volar_rival(rival: Nave, delta: float) -> void:
-	if rival.caida > 0.0:
-		rival.caida -= delta
-		if rival.caida <= 0.0:
-			rival.visible = true
-			rival.vida = 60.0
-			rival.position = jugador.position + Vector3(rival.carril, 8, 130)
+# Los compañeros vuelan en formación contigo y disparan a lo que tengan cerca.
+func _volar_aliado(aliado: Nave, delta: float) -> void:
+	var lugar := jugador.position + Basis(Vector3.UP, jugador.rumbo) * FORMACION[aliados.find(aliado)]
+	if aliado.caida > 0.0:
+		aliado.caida -= delta
+		if aliado.caida <= 0.0:
+			aliado.visible = true
+			aliado.vida = 90.0
+			aliado.position = lugar + Vector3(0, 10, 80)
 		return
-	# Van a la base; al llegar la rodean.
-	var meta := base + Vector3(rival.carril, 36, 0)
-	if rival.llego:
-		var a := tiempo * 0.45 + rival.fase
-		meta = base + Vector3(cos(a), 0, sin(a)) * 110.0 + Vector3.UP * 40.0
-	else:
-		meta.x += sin(tiempo * 0.7 + rival.fase) * 25.0
-		if rival.position.z - base.z < 130.0:
-			rival.llego = true
-			if not _ya_llegue:
-				_llegaron += 1
-	var hacia := meta - rival.position
-	var deseado := atan2(-hacia.x, -hacia.z)
-	var antes := rival.rumbo
-	rival.rumbo = rotate_toward(rival.rumbo, deseado, 0.9 * delta)
-	rival.inclinacion = clampf(atan2(hacia.y, Vector2(hacia.x, hacia.z).length()), -0.4, 0.4)
-	_avanzar(rival, delta, clampf(wrapf(rival.rumbo - antes, -PI, PI) / delta, -1.0, 1.0))
+	aliado.position = aliado.position.lerp(lugar + Vector3.UP * sin(tiempo * 1.4 + aliado.fase), 1.0 - exp(-2.0 * delta))
+	aliado.basis = jugador.basis
+	aliado.recarga -= delta
+	if aliado.recarga <= 0.0:
+		var blanco := _buscar(aliado, 220.0, 0.8)
+		if blanco:
+			aliado.recarga = randf_range(0.6, 1.1)
+			_bala(aliado.position, (blanco.position - aliado.position).normalized() * 260.0, true, 8.0, null, false)
 
-	# Te disparan cuando te tienen al frente.
-	rival.recarga -= delta
-	var a_ti := jugador.position - rival.position
-	if rival.recarga <= 0.0 and a_ti.length() < 190.0 and (-rival.basis.z).angle_to(a_ti) < 0.45:
-		rival.recarga = randf_range(0.9, 1.8)
-		var error := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.035
-		_disparar(rival, (a_ti.normalized() + error).normalized(), false)
+
+func _atacar(enemigo: Nave, delta: float) -> void:
+	var a_ti := jugador.position - enemigo.position
+	var distancia := a_ti.length()
+	enemigo.recarga -= delta
+	if not enemigo.terrestre:
+		# Te persiguen; de cerca pasan de largo y regresan.
+		var antes := enemigo.rumbo
+		if distancia > 70.0:
+			enemigo.rumbo = rotate_toward(enemigo.rumbo, atan2(-a_ti.x, -a_ti.z), 0.7 * delta)
+			enemigo.inclinacion = clampf(atan2(a_ti.y, Vector2(a_ti.x, a_ti.z).length()), -0.35, 0.35)
+		_avanzar(enemigo, delta, clampf(wrapf(enemigo.rumbo - antes, -PI, PI) / delta, -1.0, 1.0))
+	if enemigo.recarga > 0.0 or distancia > (210.0 if enemigo.terrestre else 180.0):
+		return
+	if not enemigo.terrestre and (-enemigo.basis.z).angle_to(a_ti) > 0.45:
+		return
+	enemigo.recarga = randf_range(1.0, 2.2)
+	# A veces le tiran a tus compañeros.
+	var victima: Nave = jugador
+	if randf() < 0.35:
+		victima = aliados.pick_random()
+	var origen := enemigo.position + Vector3.UP * (4.0 if enemigo.terrestre else 0.0)
+	var error := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.04
+	_bala(origen, ((victima.position - origen).normalized() + error).normalized() * 140.0, false, 3.0)
 
 
 func _torres(delta: float) -> void:
 	_recarga_torres -= delta
 	var a_ti := jugador.position - (base + Vector3.UP * 30.0)
-	if _recarga_torres <= 0.0 and a_ti.length() < 320.0:
+	if vida_base > 0 and _recarga_torres <= 0.0 and a_ti.length() < 320.0:
 		_recarga_torres = 0.45
 		# Las torres adelantan el tiro a donde vas.
 		var origen := base + Vector3.UP * 30.0
 		var futuro := jugador.position - jugador.basis.z * jugador.rapidez * (a_ti.length() / 170.0)
 		var error := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.04
-		_bala(origen, ((futuro - origen).normalized() + error).normalized() * 170.0, false)
+		_bala(origen, ((futuro - origen).normalized() + error).normalized() * 170.0, false, 4.0)
+
+
+# El enemigo más centrado delante de la nave.
+func _buscar(nave: Nave, alcance: float, angulo: float) -> Nave:
+	var frente := -nave.basis.z
+	var mejor: Nave = null
+	for enemigo in enemigos:
+		var hacia := enemigo.position - nave.position
+		if hacia.length() < alcance and frente.angle_to(hacia) < angulo:
+			angulo = frente.angle_to(hacia)
+			mejor = enemigo
+	return mejor
 
 
 # Ayuda de puntería: si hay un blanco casi al frente, el disparo va hacia él.
 func _apuntar() -> Vector3:
-	var frente := -jugador.basis.z
-	var mejor := frente
-	var angulo := 0.22
-	var blancos: Array[Vector3] = [base + Vector3.UP * 20.0]
-	for rival in rivales:
-		if rival.visible:
-			blancos.append(rival.position)
-	for blanco in blancos:
-		var hacia := blanco - jugador.position
-		if hacia.length() < 420.0 and frente.angle_to(hacia) < angulo:
-			angulo = frente.angle_to(hacia)
-			mejor = hacia.normalized()
-	return mejor
+	var enemigo := _buscar(jugador, 420.0, 0.22)
+	if enemigo:
+		return (enemigo.position - jugador.position).normalized()
+	var hacia := base + Vector3.UP * 20.0 - jugador.position
+	if hacia.length() < 420.0 and (-jugador.basis.z).angle_to(hacia) < 0.22:
+		return hacia.normalized()
+	return -jugador.basis.z
 
 
-func _disparar(nave: Nave, direccion: Vector3, mio: bool) -> void:
-	_bala(nave.position + direccion * 3.0, direccion * (320.0 if mio else 150.0), mio)
-
-
-func _bala(donde: Vector3, velocidad: Vector3, mio: bool) -> void:
-	var nodo := _bloque(self, Vector3(0.35, 0.35, 3.0), donde,
-		Color(1.0, 0.9, 0.3) if mio else Color(1.0, 0.25, 0.2), true)
+func _bala(donde: Vector3, velocidad: Vector3, aliada: bool, dano: float, blanco: Nave = null, mia := false, misil := false) -> void:
+	var color := Color(1.0, 0.9, 0.3) if aliada else Color(1.0, 0.25, 0.2)
+	var nodo := _bloque(self, Vector3(1.0, 1.0, 4.0) if misil else Vector3(0.35, 0.35, 3.0), donde,
+		Color(1.0, 0.6, 0.1) if misil else color, true)
 	nodo.look_at(donde + velocidad)
-	_balas.append([nodo, velocidad, 1.8, mio])
+	_balas.append([nodo, velocidad, 3.0 if misil else 1.8, aliada, dano, blanco, mia])
 
 
 func _mover_balas(delta: float) -> void:
 	for i in range(_balas.size() - 1, -1, -1):
 		var bala: Array = _balas[i]
 		var nodo: MeshInstance3D = bala[0]
+		# Los misiles persiguen a su blanco.
+		if is_instance_valid(bala[5]) and bala[5] in enemigos:
+			var rapidez: float = bala[1].length()
+			bala[1] = bala[1].normalized().slerp((bala[5].position - nodo.position).normalized(), 1.0 - exp(-6.0 * delta)) * rapidez
+			nodo.look_at(nodo.position + bala[1])
 		var antes := nodo.position
 		nodo.position += bala[1] * delta
 		bala[2] -= delta
 		var choca := false
 		if bala[3]:
-			for rival in rivales:
-				if rival.visible and _toca(antes, nodo.position, rival.position, 4.5):
+			for enemigo in enemigos:
+				if _toca(antes, nodo.position, enemigo.position, 7.0 if enemigo.terrestre else 4.5):
 					choca = true
-					rival.vida -= 12.0
-					if rival.vida <= 0.0:
-						_estallar(rival.position, 8.0)
-						rival.visible = false
-						rival.caida = 6.0
-						derribos += 1
-						_avisar("¡Derribado!")
+					_herir(enemigo, bala[4], bala[6])
 					break
 			var d := nodo.position - base
 			if not choca and absf(d.x) < 22.0 and absf(d.z) < 22.0 and nodo.position.y < 36.0:
 				choca = true
-				_danar_base(nodo.position)
+				# Un misil pega mucho más fuerte que una bala.
+				_danar_base(nodo.position, 8 if bala[4] > 50.0 else 1, bala[6])
 		elif _toca(antes, nodo.position, jugador.position, 3.0):
 			choca = true
-			jugador.vida -= 6.0
+			jugador.vida -= bala[4]
 			_avisar("¡Te dieron!", 0.4)
 			if jugador.vida <= 0.0:
 				_estallar(jugador.position, 10.0)
 				jugador.visible = false
-				_terminar("Misión fallida", "Te derribaron  ·  Derribos: %d" % derribos, derribos * 25)
+				_terminar("Misión fallida", "Te derribaron  ·  Derribos: %d" % derribos, derribos * 20)
+		else:
+			for aliado in aliados:
+				if aliado.visible and _toca(antes, nodo.position, aliado.position, 3.5):
+					choca = true
+					aliado.vida -= bala[4] * 2.0
+					if aliado.vida <= 0.0:
+						_estallar(aliado.position, 8.0)
+						aliado.visible = false
+						aliado.caida = 10.0
+					break
 		if choca or bala[2] <= 0.0 or nodo.position.y < 0.0:
+			if choca and bala[4] > 50.0:
+				_estallar(nodo.position, 9.0)
 			nodo.queue_free()
 			_balas.remove_at(i)
+
+
+func _herir(enemigo: Nave, dano: float, mia: bool) -> void:
+	enemigo.vida -= dano
+	if enemigo.vida > 0.0:
+		return
+	_estallar(enemigo.position, 9.0)
+	enemigos.erase(enemigo)
+	enemigo.queue_free()
+	derribos_equipo += 1
+	if mia:
+		derribos += 1
+		_avisar("¡Destruido!", 0.8)
 
 
 # ¿El tramo recorrido por la bala pasa cerca del punto?
@@ -291,18 +403,19 @@ func _toca(a: Vector3, b: Vector3, punto: Vector3, radio: float) -> bool:
 	return Geometry3D.get_closest_point_to_segment(punto, a, b).distance_to(punto) < radio
 
 
-func _danar_base(donde: Vector3) -> void:
+func _danar_base(donde: Vector3, cuanto: int, _mia: bool) -> void:
 	if vida_base <= 0:
 		return
-	vida_base -= 1
+	vida_base = maxi(vida_base - cuanto, 0)
 	_estallar(donde, 3.0)
 	if vida_base == 0:
 		for i in 6:
 			_estallar(base + Vector3(randf_range(-30, 30), randf_range(10, 35), randf_range(-30, 30)), 18.0)
 		_base_nodo.scale.y = 0.35
-		var lugar := _llegaron + 1
-		var premio := 200 + derribos * 40 + (150 if lugar == 1 else 0)
-		_terminar("¡Base destruida!", "Llegaste %d.°  ·  Derribos: %d  ·  %d s" % [lugar, derribos, int(tiempo)], premio)
+		# El trofeo depende de cuánto destruiste tú.
+		var lugar := 1 if derribos >= 15 else (2 if derribos >= 8 else 3)
+		var premio := 200 + derribos * 30 + derribos_equipo * 5
+		_terminar("¡Base destruida!", "Tus derribos: %d  ·  Del equipo: %d  ·  %d s" % [derribos, derribos_equipo, int(tiempo)], premio, lugar)
 
 
 func _estallar(donde: Vector3, tamano: float) -> void:
@@ -317,7 +430,8 @@ func _estallar(donde: Vector3, tamano: float) -> void:
 func _girar_rotores(delta: float) -> void:
 	if not heli:
 		return
-	for nave: Nave in [jugador] + rivales:
+	var naves: Array = [jugador] + aliados + enemigos
+	for nave: Nave in naves:
 		var rotor := nave.get_node_or_null("Modelo/Chasis/Rotor")
 		if rotor:
 			rotor.rotate_y(22.0 * delta)
@@ -325,7 +439,7 @@ func _girar_rotores(delta: float) -> void:
 
 func _seguir(delta: float) -> void:
 	var atras := Basis(Vector3.UP, jugador.rumbo) * Vector3.BACK
-	var meta := jugador.position + atras * 15.0 + Vector3.UP * 5.0
+	var meta := jugador.position + atras * 11.0 + Vector3.UP * 4.0
 	camara.position = camara.position.lerp(meta, 1.0 - exp(-7.0 * delta))
 	camara.look_at(jugador.position - atras * 14.0 + Vector3.UP * (jugador.inclinacion * 10.0))
 
@@ -333,13 +447,14 @@ func _seguir(delta: float) -> void:
 func _marcadores() -> void:
 	var hacia := base - jugador.position
 	var distancia := Vector2(hacia.x, hacia.z).length()
-	if distancia < 130.0 and not _ya_llegue:
-		_ya_llegue = true
 	var desvio := wrapf(atan2(-hacia.x, -hacia.z) - jugador.rumbo, -PI, PI)
 	var flecha := "▲" if absf(desvio) < 0.3 else ("◄" if desvio > 0.0 else "►")
-	_info.text = "Vida: %d\nNitro: %d%%\nBase %s  %d m\nBase enemiga: %d%%\nDerribos: %d%s" % [
+	_info.text = "Vida: %d\nNitro: %d%%\nBase %s  %d m\nBase enemiga: %d%%\nDerribos: %d  (equipo %d)" % [
 		maxi(0, int(jugador.vida)), int(_nitro * 100.0), flecha, int(distancia),
-		ceili(vida_base * 100.0 / VIDA_BASE), derribos, "\nX: frenar" if heli else ""]
+		ceili(vida_base * 100.0 / VIDA_BASE), derribos, derribos_equipo]
+	_arma.text = "%s\nEspacio: disparar  ·  Q: cambiar arma  ·  Shift: turbo%s" % [
+		"MISILES  %d" % misiles if con_misiles else "METRALLETA  (misiles %d)" % misiles,
+		"  ·  X: frenar" if heli else ""]
 	# La mira queda donde apunta la nave.
 	var punto := jugador.position - jugador.basis.z * 80.0
 	_mira.visible = not camara.is_position_behind(punto)
