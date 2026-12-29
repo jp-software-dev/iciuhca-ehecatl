@@ -6,13 +6,15 @@ Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. 
 
 ## Qué tiene
 - **Carrera:** 5 rivales y copas de 10 niveles que no se acaban. Cada nivel sortea paisaje y clase de vehículo: todos corren con deportivos o con camionetas.
-- **Contrarreloj:** pista al azar y mejor tiempo guardado.
+- **Pistas:** se generan por código; cada nivel tiene la suya y crece poco a poco.
+- **Contrarreloj:** prueba cualquier vehículo desde la tienda.
 - **10 paisajes:** Ciudad, Nieve, Desierto, Costa, Bosque, Montaña, Selva, Cañón, Volcán y Autódromo, con día, atardecer o noche al azar.
-- **Tienda y garaje:** seis clases de vehículo, con vista 3D, mejoras, pinturas y estelas de nitro.
-- **Aire:** jets y helicópteros corren hasta la base enemiga y combaten.
+- **Tienda y garaje:** 60 vehículos (10 por clase), mejoras, pinturas y estelas de nitro.
+- **Aire:** escuadrón de cinco jets o helicópteros contra cazas, artillería y una base; metralleta y misiles.
 - **Motocross y montaña 4x4:** terracería con relieve, saltos y piruetas.
 - **Dos jugadores:** pantalla dividida en PC (WASD contra flechas).
-- **En pista:** derrape, nitro, rampas y atajos.
+- **Premios:** tu nombre en las listas, trofeos por carrera y monedas.
+- **En pista:** derrape, nitro y atajos.
 
 ## Tecnologías
 | Uso | Tecnología |
@@ -34,7 +36,8 @@ Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. 
 | Freno de mano | Espacio | DRIFT |
 | Nitro | Shift o N | NITRO |
 | Reaparecer | R | R |
-| Pausa | Esc | Pausa |
+| Pausa | Esc | II |
+| Aire: disparar y cambiar arma | Espacio y Q | FUEGO y ARMA |
 
 ## Estructura
 ```
