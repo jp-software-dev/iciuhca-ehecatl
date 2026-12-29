@@ -398,6 +398,7 @@ static func cargar_progreso() -> void:
 	estela = archivo.get_value("tienda", "estela", "azul")
 	puesto = clampi(archivo.get_value("tienda", "puesto", 0), 0, AUTOS.size() - 1)
 	nivel_aire = archivo.get_value("campeonato", "nivel_aire", 0)
+	nivel_heli = archivo.get_value("campeonato", "nivel_heli", 0)
 	var guardados: Dictionary = archivo.get_value("tienda", "auto_de", {})
 	auto_de = AUTO_INICIAL.duplicate()
 	for clase in auto_de:
@@ -427,6 +428,7 @@ static func guardar_progreso() -> void:
 	archivo.set_value("tienda", "auto_de", auto_de)
 	archivo.set_value("tienda", "puesto", puesto)
 	archivo.set_value("campeonato", "nivel_aire", nivel_aire)
+	archivo.set_value("campeonato", "nivel_heli", nivel_heli)
 	var error := archivo.save(ruta_progreso)
 	if error != OK:
 		push_warning("No se pudo guardar el progreso: %s" % error_string(error))
@@ -520,7 +522,8 @@ static func lugar_nuevo(lugares: Array) -> String:
 	return elegido
 
 
-static var nivel_aire := 0   # misiones aéreas ganadas
+static var nivel_aire := 0   # misiones ganadas con jets
+static var nivel_heli := 0   # misiones ganadas con helicópteros
 
 
 static func color_estela() -> Color:

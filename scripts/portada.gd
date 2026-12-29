@@ -12,10 +12,13 @@ const LARGO := 160.0     # lo que se repite hacia el fondo
 var _auto: Node3D
 var _ruedas: Array = []
 var _rotor: Node3D
+var _cola: Node3D
 var _moviles: Array[Node3D] = []   # lo que pasa de largo
 var _camara: Camera3D
 var _vuela := false
 var _tiempo := 0.0
+var _visto := -1
+var _cambio := 6.0      # segundos para enseñar otro de tus vehículos
 
 
 func _ready() -> void:
@@ -54,12 +57,22 @@ func _ready() -> void:
 	_camara.fov = 62.0
 	add_child(_camara)
 	_camara.make_current()
-	mostrar(Datos.puesto)
+	_otro()
 	Efectos.velocidad(self).fuerza = 0.5
 
 
-# Cambia el vehículo que se ve.
+# Uno de tus vehículos al azar, distinto del que se estaba viendo.
+func _otro() -> void:
+	var propios: Array[int] = []
+	for i in Datos.AUTOS.size():
+		if Datos.AUTOS[i].id in Datos.comprados and i != _visto:
+			propios.append(i)
+	if propios:
+		mostrar(propios.pick_random())
+
+
 func mostrar(i: int) -> void:
+	_visto = i
 	if _auto:
 		_auto.queue_free()
 	var elegido := Datos.AUTOS[i]
@@ -71,11 +84,16 @@ func mostrar(i: int) -> void:
 	var modelo := _auto.get_node("Modelo")
 	_ruedas = modelo.get_children().filter(func(n): return n.name != "Chasis")
 	_rotor = modelo.get_node_or_null("Chasis/Rotor")
+	_cola = modelo.get_node_or_null("Chasis/RotorCola")
 	_vuela = elegido.clase in Datos.AEREAS
 
 
 func _process(delta: float) -> void:
 	_tiempo += delta
+	_cambio -= delta
+	if _cambio <= 0.0:
+		_cambio = 6.0
+		_otro()
 	for nodo in _moviles:
 		nodo.position.z += RAPIDEZ * delta
 		if nodo.position.z > 12.0:
@@ -84,14 +102,15 @@ func _process(delta: float) -> void:
 		rueda.rotate_x(-RAPIDEZ * 1.6 * delta)
 	if _rotor:
 		_rotor.rotate_y(22.0 * delta)
+	if _cola:
+		_cola.rotate_x(34.0 * delta)
 	var alto := 3.2 + sin(_tiempo * 1.3) * 0.4 if _vuela else 0.52 + sin(_tiempo * 9.0) * 0.015
 	_auto.position = Vector3(sin(_tiempo * 0.6) * 0.8, alto, 0)
 	_auto.rotation.z = sin(_tiempo * 0.6 + 1.6) * (0.15 if _vuela else 0.02)
 	_auto.rotation.y = -cos(_tiempo * 0.6) * 0.06
-	# La cámara deja el vehículo a la derecha, junto a los botones.
-	var lejos := 1.3 if _vuela else 1.0
-	_camara.position = Vector3(-5.2, 2.5 + (2.2 if _vuela else 0.0), 6.4) * Vector3(lejos, 1, lejos)
-	_camara.look_at(Vector3(-3.0, alto + 0.2, -2.0))
+	var lejos := 1.35 if _vuela else 1.12
+	_camara.position = Vector3(-5.0 * lejos, 2.3 + (2.0 if _vuela else 0.0), 6.4 * lejos)
+	_camara.look_at(Vector3(0.0, alto + 0.25, -0.6))
 
 
 func _liso(color: Color) -> StandardMaterial3D:
