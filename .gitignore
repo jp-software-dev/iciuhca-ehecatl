@@ -8,3 +8,9 @@
 export_credentials.cfg
 *.apk
 *.aab
+
+# Versiones exportadas
+/build/
+
+# Ajustes locales de Claude Code
+.claude/

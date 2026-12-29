@@ -66,7 +66,7 @@ func _acomodar() -> void:
 	_botones["tactil_frenar"].position = Vector2(derecha - d - 30.0, abajo)
 	_botones["tactil_drift"].position = Vector2(derecha, abajo - 60.0 - d - 20.0)
 	_botones["tactil_nitro"].position = Vector2(derecha - d - 30.0, abajo - d - 20.0)
-	_botones["tactil_reiniciar"].position = Vector2(pantalla.x - margen - radio, margen)
+	_botones["tactil_reiniciar"].position = Vector2(margen, abajo - radio - 24.0)   # a la izquierda, sin tapar los tiempos
 
 
 func _circulo(r: int, color: Color) -> ImageTexture:
