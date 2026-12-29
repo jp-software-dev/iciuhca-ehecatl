@@ -4,6 +4,7 @@ extends Node3D
 # Circuito cerrado y su paisaje (aunque se llame "ciudad", los arma todos).
 # Todo se genera por código (recurso propio). Los trazados están en datos.gd.
 const Datos := preload("res://scripts/datos.gd")
+const Vegetacion := preload("res://scripts/vegetacion.gd")
 const Materiales := preload("res://scripts/materiales.gd")
 const Trazado := preload("res://scripts/trazado.gd")
 const MEDIO_ATAJO := 4.5
@@ -360,20 +361,17 @@ func _pieza(centro: Vector3, tamano: Vector3, giro := Basis()) -> Transform3D:
 func _arboles(lugares: Array[Vector2], verde: Color, nieve: bool) -> void:
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 11
-	var troncos: Array[Transform3D] = []
-	var color_tronco: Array[Color] = []
-	var copas: Array[Transform3D] = []
-	var color_copa: Array[Color] = []
-	for p in lugares:
-		var e := azar.randf_range(0.8, 1.5)
-		troncos.append(_pieza(Vector3(p.x, e, p.y), Vector3(0.7, 2.0 * e, 0.7)))
-		color_tronco.append(Color(0.35, 0.22, 0.12))
-		copas.append(_pieza(Vector3(p.x, 3.2 * e, p.y), Vector3(4.2, 3.5, 4.2) * e))
-		color_copa.append(verde.darkened(azar.randf() * 0.25))
-		copas.append(_pieza(Vector3(p.x, 5.0 * e, p.y), Vector3(3.0, 3.0, 3.0) * e))
-		color_copa.append(Color(0.94, 0.96, 1.0) if nieve else verde)
-	_crear_cajas(troncos, color_tronco)
-	_crear_cajas(copas, color_copa, false, _cono())
+	var varias := MultiMesh.new()
+	varias.transform_format = MultiMesh.TRANSFORM_3D
+	varias.mesh = Vegetacion.pino(verde, nieve)
+	varias.instance_count = lugares.size()
+	for i in lugares.size():
+		var alto := azar.randf_range(5.0, 9.0)
+		var base := Basis(Vector3.UP, azar.randf() * TAU).scaled_local(Vector3(alto * 0.66, alto, alto * 0.66))
+		varias.set_instance_transform(i, Transform3D(base, Vector3(lugares[i].x, alto / 2.0 - 0.1, lugares[i].y)))
+	var nodo := MultiMeshInstance3D.new()
+	nodo.multimesh = varias
+	add_child(nodo)
 
 
 func _rocas(lugares: Array[Vector2], color: Color) -> void:

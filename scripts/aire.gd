@@ -213,7 +213,10 @@ func _crear_paisaje() -> void:
 		var alto := azar.randf_range(4.0, 9.0)
 		arboles.append(Transform3D(Basis().scaled(Vector3(alto * 0.7, alto, alto * 0.7)),
 			Vector3(azar.randf_range(-130.0 if mar else -220.0, 220.0), alto / 2.0, azar.randf_range(base.z - 300.0, 200.0))))
-	_sembrar(cono(6), arboles, Color(0.86, 0.9, 0.95) if _lugar == "nevado" else Color(0.1, 0.32, 0.15))
+	if _lugar in ["selva", "oaxaca", "islas"]:
+		_plantar(Vegetacion.palmera(Color(0.14, 0.45, 0.18)), arboles)
+	else:
+		_plantar(Vegetacion.pino(Color(0.12, 0.34, 0.17), _lugar == "nevado"), arboles)
 	if _lugar == "ciudad":
 		_crear_manzanas(azar)
 	elif _lugar == "canon":
@@ -244,7 +247,7 @@ func _crear_paisaje() -> void:
 				palmas.append(Transform3D(Basis().scaled(Vector3(alto * 0.8, alto, alto * 0.8)),
 					p + Vector3(azar.randf_range(-r, r) * 0.25, alto / 2.0, azar.randf_range(-r, r) * 0.25)))
 		_sembrar(cono(14, 0.6), islas, datos[0])
-		_sembrar(cono(6), palmas, datos[2])
+		_plantar(Vegetacion.palmera(Color(0.18, 0.48, 0.2)), palmas)
 
 
 func _montes(malla: Mesh, lugares: Array[Transform3D]) -> void:
