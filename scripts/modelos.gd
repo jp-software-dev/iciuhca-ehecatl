@@ -17,6 +17,9 @@ static func armar(auto: Node3D, tipo: String, pintura: Material, variante := 0) 
 		_acabado(pintura, 0.45, 0.22)
 		pintura.clearcoat_enabled = true
 		pintura.clearcoat_roughness = 0.08
+		pintura.rim_enabled = true   # contorno brillante, como de salón
+		pintura.rim = 0.25
+		pintura.rim_tint = 0.5
 	var materiales := {
 		"pintura": pintura,
 		"vidrio": _acabado(_color(Color(0.08, 0.13, 0.22)), 0.8, 0.06),

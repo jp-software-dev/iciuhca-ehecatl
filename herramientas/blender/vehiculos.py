@@ -84,7 +84,7 @@ def suave(tabla, z):
     return res
 
 
-def casco(nombre, padre, tabla, mat, x=0.0, redondo=3.2, arcos=(), cortes=44, lados=28):
+def casco(nombre, padre, tabla, mat, x=0.0, redondo=3.2, arcos=(), cortes=56, lados=36):
     """Carrocería por secciones. tabla: (z, medio_ancho, abajo, arriba).
     arcos: (z, radio, altura_del_eje) que recortan el paso de las ruedas."""
     anillos = []
@@ -157,7 +157,7 @@ def lamina(nombre, padre, perfil, x, grueso, mat):
     return malla(nombre, padre, p, f, mat, 30.0)
 
 
-def revolver(nombre, padre, perfil, mat, lados=28):
+def revolver(nombre, padre, perfil, mat, lados=36):
     """Gira un perfil cerrado (x, radio) alrededor del eje X de la rueda."""
     anillos = [[(x, r * math.cos(a), r * math.sin(a)) for x, r in perfil]
                for a in (2 * math.pi * k / lados for k in range(lados))]
@@ -187,6 +187,18 @@ def rueda(raiz, numero, lugar, radio, ancho, rayos=5, rin="metal", tacos=False):
             barra("Rayo%d" % numero, r, (cara * w * 0.62, 0, 0),
                   (cara * w * 0.78, math.cos(a) * ri * 0.92, math.sin(a) * ri * 0.92), radio * 0.075, rin, 6)
         bola("Centro%d" % numero, r, (cara * w * 0.66, 0, 0), (w * 0.3, radio * 0.17, radio * 0.17), rin, 12)
+    for cara in (-1, 1):
+        revolver("Ceja%d" % numero, r, [(cara * w * 0.99, radio * 0.8), (cara * w * 1.05, radio * 0.82),
+                 (cara * w * 1.05, radio * 0.86), (cara * w * 0.97, radio * 0.88)], "negro")
+        for k in range(5):
+            a = 2 * math.pi * (k + 0.5) / 5
+            bola("Birlo%d" % numero, r, (cara * w * 0.92, math.cos(a) * radio * 0.26, math.sin(a) * radio * 0.26),
+                 (w * 0.07, radio * 0.035, radio * 0.035), "negro", 6)
+    if not tacos:
+        for x in (-0.3, 0.0, 0.3):
+            revolver("Surco%d" % numero, r, [(x * w - w * 0.04, radio * 0.99), (x * w - w * 0.04, radio * 1.004),
+                     (x * w + w * 0.04, radio * 1.004), (x * w + w * 0.04, radio * 0.99)], "negro")
+    barra("Valvula%d" % numero, r, (w * 0.8, ri * 0.7, 0), (w * 1.0, ri * 0.82, 0), radio * 0.025, "negro", 6)
     if tacos:
         for k in range(16):
             a = 2 * math.pi * k / 16
@@ -209,6 +221,25 @@ def espejos(c, x, y, z):
     for s in (-1, 1):
         barra("Brazo", c, (s * (x - 0.2), y - 0.08, z), (s * x, y, z), 0.035, "negro", 6)
         bola("Espejo", c, (s * (x + 0.05), y + 0.02, z), (0.13, 0.09, 0.09), "pintura", 12)
+
+
+def limpiadores(c, y, z, ancho=0.4):
+    for s in (-1, 1):
+        barra("Limpiador", c, (s * ancho, y, z), (s * 0.08, y + 0.14, z + 0.16), 0.014, "negro", 6)
+
+
+def marcos_faros(c, x, y, frente, ancho, alto):
+    for s in (-1, 1):
+        bola("Cuenca", c, (s * x, y, frente + 0.035), (ancho * 1.25, alto * 1.45, 0.07), "negro", 16)
+        bola("Lupa", c, (s * (x - ancho * 0.35), y, frente - 0.045), (alto * 0.6, alto * 0.6, 0.04), "metal", 10)
+
+
+def pinzas(c, x, y, z, radio):
+    """Pinzas de freno: van en el chasis, detrás de cada rin, y no giran."""
+    for s in (-1, 1):
+        for lz in (-z, z):
+            barra("Pinza", c, (s * x, y + radio * 0.36, lz + radio * 0.2), (s * x, y + radio * 0.05, lz + radio * 0.4),
+                  radio * 0.09, "freno", 8)
 
 
 def cabina(c, tabla_vidrio, tabla_techo, redondo=3.0):
@@ -238,6 +269,16 @@ def calle(raiz, c):
     ala("Spoiler", c, [(-0.85, 1.78), (0.85, 1.78), (0.8, 2.02), (-0.8, 2.02)], 0.52, 0.05, "pintura")
     ala("Divisor", c, [(-0.8, -2.14), (0.8, -2.14), (0.9, -1.9), (-0.9, -1.9)], -0.22, 0.05, "negro")
     barra("Placa", c, (-0.22, 0.1, 2.05), (0.22, 0.1, 2.05), 0.06, "metal", 4)
+    limpiadores(c, 0.5, -0.66)
+    marcos_faros(c, 0.62, 0.12, -1.93, 0.2, 0.07)
+    pinzas(c, 1.0, -0.05, 1.35, 0.45)
+    barra("Antena", c, (0.45, 0.95, 1.05), (0.45, 1.2, 1.4), 0.012, "negro", 6)
+    for i in range(5):
+        barra("Rejilla", c, (-0.46, -0.14 + i * 0.035, -2.09), (0.46, -0.14 + i * 0.035, -2.09), 0.008, "metal", 6)
+    for x in (-0.45, -0.15, 0.15, 0.45):
+        lamina("Aleta", c, [(1.82, -0.24), (2.08, -0.2), (2.08, -0.1), (1.9, -0.12)], x, 0.025, "negro")
+    for s in (-1, 1):
+        barra("Vena", c, (s * 0.35, 0.385, -1.45), (s * 0.42, 0.405, -0.75), 0.014, "negro", 6)
     focos(c, 0.62, 0.12, -1.93, 2.0, 0.2, 0.07)
     espejos(c, 1.1, 0.52, -0.55)
     cuatro_ruedas(raiz, 0.45, 0.4, 0.98, -0.05)
@@ -257,6 +298,14 @@ def pista(raiz, c):
         lamina("Soporte", c, [(1.75, 0.3), (2.0, 0.3), (2.08, 0.74), (1.9, 0.74)], s * 0.7, 0.07, "negro")
         barra("Escape", c, (s * 0.4, -0.14, 1.95), (s * 0.4, -0.14, 2.16), 0.09, "metal")
     ala("Difusor", c, [(-1.05, -2.3), (1.05, -2.3), (1.12, -1.85), (-1.12, -1.85)], -0.27, 0.06, "negro")
+    limpiadores(c, 0.36, -0.52, 0.32)
+    marcos_faros(c, 0.68, 0.04, -1.9, 0.22, 0.05)
+    pinzas(c, 1.07, -0.05, 1.35, 0.45)
+    for x in (-0.6, -0.2, 0.2, 0.6):
+        lamina("Aleta", c, [(1.85, -0.32), (2.3, -0.26), (2.3, -0.14), (2.0, -0.18)], x, 0.025, "negro")
+    for i in range(4):
+        barra("Persiana", c, (-0.4, 0.62 - i * 0.055, 1.15 + i * 0.14), (0.4, 0.62 - i * 0.055, 1.15 + i * 0.14),
+              0.022, "negro", 6)
     focos(c, 0.68, 0.04, -1.9, 2.06, 0.22, 0.05)
     espejos(c, 1.08, 0.38, -0.45)
     cuatro_ruedas(raiz, 0.45, 0.5, 1.05, -0.05)
@@ -283,6 +332,16 @@ def todoterreno(raiz, c):
     for x in (-0.55, 0.0, 0.55):
         bola("Buscador", c, (x, 1.62, -0.45), (0.14, 0.14, 0.12), "luz", 12)
     casco("Parrilla", c, [(-2.02, 0.45, 0.2, 0.48), (-1.92, 0.55, 0.16, 0.52)], "negro", cortes=4, redondo=5.0)
+    limpiadores(c, 0.82, -0.82, 0.45)
+    marcos_faros(c, 0.72, 0.4, -1.96, 0.15, 0.12)
+    for s in (-1, 1):
+        for z in (-0.72, 1.98):
+            lamina("Loderas", c, [(z, -0.28), (z + 0.05, -0.28), (z + 0.05, 0.2), (z, 0.2)], s * 1.12, 0.36, "goma")
+        barra("Canastilla", c, (s * 0.6, 1.66, 0.1), (s * 0.6, 1.66, 1.05), 0.03, "negro", 6)
+    for z in (0.1, 0.42, 0.74, 1.05):
+        barra("Canastilla", c, (-0.6, 1.66, z), (0.6, 1.66, z), 0.025, "negro", 6)
+    for i in range(5):
+        barra("Reja", c, (-0.4 + i * 0.2, 0.22, -2.04), (-0.4 + i * 0.2, 0.46, -2.04), 0.018, "metal", 6)
     focos(c, 0.72, 0.4, -1.96, 1.98, 0.15, 0.12)
     espejos(c, 1.12, 0.92, -0.62)
     barra("Esnorquel", c, (1.02, 0.55, -0.95), (1.02, 1.55, -0.62), 0.07, "negro", 10)
@@ -319,6 +378,14 @@ def camion(raiz, c):
     casco("Parrilla", c, [(-2.22, 0.5, 0.52, 0.92), (-2.12, 0.6, 0.48, 0.96)], "metal", cortes=4, redondo=5.0)
     for i in range(4):
         barra("Reja", c, (-0.5, 0.58 + i * 0.1, -2.24), (0.5, 0.58 + i * 0.1, -2.24), 0.022, "negro", 6)
+    limpiadores(c, 1.18, -1.4, 0.55)
+    marcos_faros(c, 0.85, 0.72, -2.15, 0.17, 0.14)
+    for s in (-1, 1):
+        for z in (-0.5, 2.2):
+            lamina("Loderas", c, [(z, -0.3), (z + 0.06, -0.3), (z + 0.06, 0.45), (z, 0.45)], s * 1.3, 0.5, "goma")
+        barra("Escalon", c, (s * 1.22, 0.55, -0.5), (s * 1.22, 0.55, 0.0), 0.05, "metal", 8)
+    for x in (-0.6, -0.2, 0.2, 0.6):
+        bola("LuzTecho", c, (x, 2.06, -0.75), (0.1, 0.06, 0.07), "luz", 10)
     focos(c, 0.85, 0.72, -2.15, 2.16, 0.17, 0.14)
     espejos(c, 1.3, 1.5, -1.15)
     cuatro_ruedas(raiz, 0.85, 0.65, 1.3, 0.35, tacos=True, rayos=6)
@@ -351,6 +418,13 @@ def formula(raiz, c):
     for a, b in zip(pts, pts[1:]):
         barra("Halo", c, a, b, 0.035, "negro", 8)
     barra("HaloPie", c, (0.0, 0.2, -0.3), (0.0, 0.64, 0.05), 0.035, "negro", 8)
+    espejos(c, 0.66, 0.36, -0.35)
+    bola("TomaAire", c, (0.0, 0.66, 0.52), (0.14, 0.13, 0.16), "negro", 14)
+    barra("Camara", c, (-0.12, 0.8, 0.62), (0.12, 0.8, 0.62), 0.03, "metal", 8)
+    barra("Antena", c, (0.0, 0.2, -1.1), (0.0, 0.42, -1.05), 0.012, "negro", 6)
+    for s in (-1, 1):
+        for x in (0.55, 0.85):
+            lamina("Aletin", c, [(-2.55, -0.28), (-2.3, -0.28), (-2.32, -0.16), (-2.5, -0.18)], s * x, 0.025, "negro")
     bola("Calavera", c, (0.0, 0.0, 2.12), (0.09, 0.07, 0.05), "freno", 10)
     cuatro_ruedas(raiz, 0.48, 0.55, 1.15, -0.02, rin="metal", rayos=7)
 
@@ -404,6 +478,13 @@ def motocicleta(raiz, c, pista_):
         codo = (s * 0.42, (hombro[1] + 0.72) / 2.0 + 0.02, (hombro[2] - 0.68) / 2.0 + 0.05)
         barra("Brazo1", c, (s * 0.24, hombro[1], hombro[2]), codo, 0.075, "negro", 8)
         barra("Brazo2", c, codo, (s * 0.45, 0.73, -0.68), 0.065, "negro", 8)
+    for s in (-1, 1):
+        barra("Estribera", c, (s * 0.2, -0.02, 0.24), (s * 0.4, -0.02, 0.24), 0.03, "metal", 8)
+        barra("Puno", c, (s * 0.4, 0.72, -0.68), (s * 0.57, 0.72, -0.68), 0.055, "goma", 10)
+        barra("Freno", c, (s * 0.38, 0.73, -0.75), (s * 0.55, 0.71, -0.8), 0.015, "metal", 6)
+        barra("Resorte", c, (s * 0.12, 0.2, 0.62), (s * 0.12, 0.48, 0.5), 0.045, "freno", 10)
+    for i in range(5):
+        barra("Aleta", c, (-0.22, -0.02 + i * 0.045, -0.22), (0.22, -0.02 + i * 0.045, -0.22), 0.013, "metal", 6)
     bola("Faro", c, (0.0, 0.5 if pista_ else 0.82, -1.2 if pista_ else -0.96), (0.13, 0.09, 0.07), "luz", 12)
     bola("Calavera", c, (0.0, 0.66, 1.46), (0.08, 0.05, 0.05), "freno", 10)
 
@@ -438,6 +519,19 @@ def jet(raiz, c):
     barra("Sonda", c, (0.0, 0.0, -3.55), (0.0, 0.0, -4.2), 0.025, "metal", 6)
     lamina("Marco", c, [(-1.3, 0.54), (-1.2, 0.54), (-1.14, 0.46), (-1.24, 0.46)], 0.0, 0.5, "negro")
     lamina("Lomo", c, [(-0.7, 0.3), (0.2, 0.55), (1.6, 0.38), (1.9, 0.25)], 0.0, 0.14, "pintura")
+    for s in (-1, 1):
+        barra("Junta", c, (s * 0.6, 0.0, 0.55), (s * 2.55, 0.0, 1.22), 0.012, "negro", 6)
+        barra("Junta", c, (s * 0.6, 0.0, 1.1), (s * 2.6, 0.0, 1.32), 0.012, "negro", 6)
+        bola("LuzAla", c, (s * 2.72, -0.05, 1.74), (0.07, 0.05, 0.08), "freno" if s < 0 else "luz", 8)
+        barra("Antena", c, (s * 0.2, 0.34, 0.9), (s * 0.2, 0.55, 1.05), 0.012, "negro", 6)
+    for z in (-2.3, -0.4, 0.9):
+        ancho = 0.3 if z < -1 else 0.56
+        barra("Junta", c, (-ancho * 0.8, 0.29, z), (ancho * 0.8, 0.29, z), 0.01, "negro", 6)
+    bola("Piloto", c, (0.0, 0.36, -1.3), (0.13, 0.14, 0.14), "metal", 12)
+    for k in range(14):
+        a = 2 * math.pi * k / 14
+        barra("Petalo", c, (math.cos(a) * 0.34, math.sin(a) * 0.34, 2.5), (math.cos(a) * 0.27, math.sin(a) * 0.27, 2.82),
+              0.04, "metal", 6)
     barra("Aro", c, (0, 0, 2.45), (0, 0, 2.62), 0.36, "metal", 20)
     barra("Tobera", c, (0, 0, 2.15), (0, 0, 2.55), 0.32, "negro", 20)
     bola("Fuego", c, (0, 0, 2.52), (0.24, 0.24, 0.1), "freno", 16)
@@ -468,6 +562,21 @@ def heli(raiz, c):
         barra("Escape", c, (s * 0.38, 0.78, 0.65), (s * 0.55, 0.82, 1.25), 0.11, "negro", 10)
         casco("Puerta", c, [(-0.3, 0.02, -0.5, 0.0), (0.2, 0.03, -0.55, 0.0), (0.75, 0.02, -0.45, 0.0)], "negro",
               x=s * 0.86, cortes=8, redondo=4.0)
+    for s in (-1, 1):
+        for a, b in (((0.64, 0.33, -1.42), (0.87, 0.67, -0.6)), ((0.87, 0.64, -0.6), (0.89, -0.05, -0.45)),
+                     ((0.86, 0.62, -0.05), (0.88, -0.4, -0.05))):
+            barra("Marco", c, (s * a[0], a[1], a[2]), (s * b[0], b[1], b[2]), 0.028, "negro", 8)
+        barra("Manija", c, (s * 0.89, -0.1, 0.45), (s * 0.89, -0.1, 0.68), 0.025, "metal", 6)
+        barra("Junta", c, (s * 0.83, -0.3, -0.4), (s * 0.84, -0.3, 1.0), 0.012, "negro", 6)
+        barra("Varilla", c, (s * 0.16, 0.98, 0.1), (s * 0.3, 1.2, 0.02), 0.025, "metal", 6)
+        bola("LuzPunta", c, (s * 0.78, 0.24, 3.15), (0.05, 0.05, 0.07), "freno" if s < 0 else "luz", 8)
+    barra("Antena", c, (0.0, 0.4, 2.6), (0.0, 0.85, 2.85), 0.014, "negro", 6)
+    barra("Pitot", c, (0.3, -0.45, -1.55), (0.3, -0.45, -2.0), 0.014, "metal", 6)
+    guarda = [(0.16, 0.45 + math.sin(a) * 0.72, 3.95 + math.cos(a) * 0.72)
+              for a in (math.radians(-110 + 22 * i) for i in range(11))]
+    for a, b in zip(guarda, guarda[1:]):
+        barra("Guarda", c, a, b, 0.028, "metal", 6)
+    bola("Baliza", c, (0.0, 1.32, 4.18), (0.06, 0.06, 0.06), "freno", 8)
     barra("Mastil", c, (0, 0.9, 0), (0, 1.2, 0), 0.09, "metal")
     for s in (-1, 1):
         barra("Patin", c, (s * 0.8, -1.15, -1.2), (s * 0.8, -1.15, 1.2), 0.07, "negro")
