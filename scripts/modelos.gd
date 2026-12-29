@@ -154,4 +154,3 @@ static func _pieza(padre: Node3D, nombre: String, malla: Mesh, donde: Transform3
 	nodo.material_override = material
 	nodo.transform = donde
 	padre.add_child(nodo, true)
-

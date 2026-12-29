@@ -18,6 +18,10 @@ var _giro := 0.0
 var _rodado := 0.0
 var _rumbo_antes := 0.0
 var _rapidez_antes := 0.0
+var _alto_antes := 0.0
+var _caida_antes := 0.0
+var _resorte := 0.0       # cuánto está hundida la suspensión
+var _empuje := 0.0
 
 
 func _ready() -> void:
@@ -79,6 +83,16 @@ func _physics_process(delta: float) -> void:
 	else:
 		_chasis.rotation.z = lerpf(_chasis.rotation.z, -inclinacion, suave)
 	_chasis.rotation.x = lerpf(_chasis.rotation.x, cabeceo, suave)
+
+	# Suspensión: al aterrizar se hunde y rebota; en marcha vibra apenas.
+	var caida: float = (_auto.position.y - _alto_antes) / delta
+	_alto_antes = _auto.position.y
+	if _caida_antes < -4.0 and caida > _caida_antes + 3.0:
+		_empuje -= minf(-_caida_antes * 0.09, 1.2)
+	_caida_antes = caida
+	_empuje += (-_resorte * 160.0 - _empuje * 11.0) * delta
+	_resorte = clampf(_resorte + _empuje * delta, -0.2, 0.12)
+	_chasis.position.y = _resorte + sin(_rodado * 3.0) * 0.006
 
 	if _humo.is_inside_tree():
 		_humo.emitting = _auto.derrapando
