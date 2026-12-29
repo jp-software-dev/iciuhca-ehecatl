@@ -17,6 +17,8 @@ var nombre := ""
 var habilidad := 0.5     # 0 a 1: frena más tarde y traza mejor las curvas
 var fuerte := false      # el que en esta carrera sí puede ganarte
 var usa_nitro := true
+var aceleracion := 14.0
+var mejorado := 0.0      # 0 a 1: cuánto lleva mejorado el tuyo
 var ventaja := 0.0       # metros por delante del jugador (negativo = detrás)
 var nitro := 0.5
 var usando_nitro := false
@@ -54,7 +56,7 @@ func avanzar(delta: float, otros: Array) -> void:
 		var antes: Vector2 = trazado.tangente(s + lejos - 4.0)
 		var despues: Vector2 = trazado.tangente(s + lejos + 4.0)
 		if absf(antes.angle_to(despues)) > 0.2:
-			var en_curva := tope * (0.6 + 0.2 * habilidad)
+			var en_curva := tope * (0.6 + 0.2 * habilidad + 0.05 * mejorado)
 			meta = minf(meta, sqrt(en_curva * en_curva + 2.0 * 20.0 * maxf(lejos - 6.0, 0.0)))
 			if curva == 0.0:
 				curva = signf((despues - antes).dot(antes.orthogonal()))
@@ -66,9 +68,9 @@ func avanzar(delta: float, otros: Array) -> void:
 	usando_nitro = curva == 0.0 and usa_nitro and nitro > (0.0 if usando_nitro else (0.3 if fuerte else 0.6))
 	if usando_nitro:
 		nitro = maxf(nitro - 0.4 * delta, 0.0)
-		meta *= 1.18
+		meta *= 1.18 + 0.05 * mejorado
 	else:
-		nitro = minf(nitro + (0.012 + 0.018 * habilidad) * delta, 1.0)
+		nitro = minf(nitro + (0.012 + 0.018 * habilidad) * (1.0 + mejorado) * delta, 1.0)
 
 	# Rebasa: si tiene a alguien delante en su carril, busca el hueco.
 	for otro in otros:
@@ -79,7 +81,7 @@ func avanzar(delta: float, otros: Array) -> void:
 				meta = minf(meta, otro[2] + 1.0)
 
 	derrapando = curva != 0.0 and rapidez > velocidad_maxima * 0.72 and habilidad > 0.55
-	rapidez = move_toward(rapidez, meta, (14.0 if meta > rapidez else 28.0) * delta)
+	rapidez = move_toward(rapidez, meta, (aceleracion if meta > rapidez else 28.0 + 12.0 * mejorado) * delta)
 	carril = move_toward(carril, clampf(_carril_meta, -4.6, 4.6), (4.0 + 3.0 * habilidad) * delta)
 	s += rapidez * delta
 	_decidir_atajo()

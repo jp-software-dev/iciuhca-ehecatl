@@ -6,6 +6,12 @@ extends RefCounted
 # La salida queda en (0, 0) rumbo a -Z, sobre una recta larga.
 const COLUMNAS := 6
 const FILAS := 6
+# nombre, separación de las calles, radio de las curvas y cuántas celdas.
+const ESTILOS: Array[Dictionary] = [
+	{"nombre": "Mixta", "linea": Vector2(35.0, 46.0), "radio": Vector2(10.0, 16.0), "celdas": 1.0},
+	{"nombre": "Veloz", "linea": Vector2(48.0, 62.0), "radio": Vector2(17.0, 23.0), "celdas": 0.7},
+	{"nombre": "Técnica", "linea": Vector2(31.0, 36.0), "radio": Vector2(8.0, 11.0), "celdas": 1.35},
+]
 const VECINOS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
 
@@ -13,8 +19,10 @@ const VECINOS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Ve
 static func generar(semilla: int, celdas: int) -> Dictionary:
 	var azar := RandomNumberGenerator.new()
 	azar.seed = semilla
-	var xs := _lineas(azar, COLUMNAS)
-	var zs := _lineas(azar, FILAS)
+	var estilo: Dictionary = ESTILOS[azar.randi() % ESTILOS.size()]
+	celdas = clampi(roundi(celdas * estilo.celdas), 4, 16)
+	var xs := _lineas(azar, COLUMNAS, estilo.linea)
+	var zs := _lineas(azar, FILAS, estilo.linea)
 
 	# Columna de salida: tres celdas, nada crece a su izquierda.
 	var inicio := azar.randi_range(0, FILAS - 3)
@@ -55,16 +63,17 @@ static func generar(semilla: int, celdas: int) -> Dictionary:
 	var radios: Array[float] = []
 	var limites := Rect2(esquinas[0], Vector2.ZERO)
 	for e in esquinas:
-		radios.append(azar.randf_range(10.0, 16.0))
+		radios.append(azar.randf_range(estilo.radio.x, estilo.radio.y))
 		limites = limites.expand(e)
-	return {"esquinas": esquinas, "radios": radios, "limites": limites, "atajo": _atajo(azar, esquinas)}
+	return {"esquinas": esquinas, "radios": radios, "limites": limites, "atajo": _atajo(azar, esquinas),
+		"estilo": estilo.nombre}
 
 
 # Separación desigual: rectas de distinto largo.
-static func _lineas(azar: RandomNumberGenerator, cuantas: int) -> Array[float]:
+static func _lineas(azar: RandomNumberGenerator, cuantas: int, paso: Vector2) -> Array[float]:
 	var lineas: Array[float] = [0.0]
 	for i in cuantas:
-		lineas.append(lineas[i] + azar.randf_range(35.0, 46.0))
+		lineas.append(lineas[i] + azar.randf_range(paso.x, paso.y))
 	return lineas
 
 
