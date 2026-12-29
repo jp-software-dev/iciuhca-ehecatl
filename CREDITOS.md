@@ -17,3 +17,5 @@ Estructura: escenas en `escenas/`, código en `scripts/`.
 | Texturas, agua y montañas (materiales.gd) | Propio, generado con ruido por código |
 | Partículas y líneas de velocidad (efectos.gd) | Propio, generado por código |
 | Sonidos del modo aéreo y mira (sonido_aire.gd, mira.gd) | Propio, sintetizados y dibujados por código |
+
+- Música (`musica/*.wav`): composición propia, generada con `herramientas/musica/componer.py`.

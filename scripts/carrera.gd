@@ -8,6 +8,7 @@ const Modelos := preload("res://scripts/modelos.gd")
 const Trofeo := preload("res://scripts/trofeo.gd")
 const Efectos := preload("res://scripts/efectos.gd")
 const Ambiente := preload("res://scripts/ambiente.gd")
+const Configuracion := preload("res://scripts/configuracion.gd")
 const MENU := "res://escenas/menu.tscn"
 
 var _pausa: Control
@@ -132,6 +133,7 @@ func _crear_pausa() -> void:
 	_boton(columna, "Reiniciar carrera", func():
 		pausar(false)
 		get_tree().reload_current_scene())
+	_boton(columna, "Configuración", func(): _pausa.add_child(Configuracion.new()))
 	_boton(columna, "Menú principal", func():
 		pausar(false)
 		get_tree().change_scene_to_file(MENU))
