@@ -8,12 +8,9 @@ const Modelos := preload("res://scripts/modelos.gd")
 const Trofeo := preload("res://scripts/trofeo.gd")
 const Efectos := preload("res://scripts/efectos.gd")
 const Ambiente := preload("res://scripts/ambiente.gd")
-const MENU := "res://escenas/menu.tscn"
+const Pausa := preload("res://scripts/pausa.gd")
 
-var _pausa: Control
-var _continuar: Button
-var _columna: VBoxContainer
-var _terminada := false
+var _pausa: CanvasLayer
 var _llamas: Array[MeshInstance3D] = []
 var _lineas: Control
 
@@ -94,63 +91,16 @@ func _poner_faros() -> void:
 
 
 func _crear_pausa() -> void:
-	var capa := CanvasLayer.new()
-	capa.layer = 10
-	capa.process_mode = Node.PROCESS_MODE_ALWAYS   # sigue activa en pausa
-	add_child(capa)
-
-	var abrir := Button.new()
-	abrir.text = "II"
-	abrir.focus_mode = Control.FOCUS_NONE   # que Espacio no lo presione
-	abrir.custom_minimum_size = Vector2(52, 40)
-	abrir.add_theme_font_size_override("font_size", 20)
-	var tecla := InputEventKey.new()
-	tecla.physical_keycode = KEY_ESCAPE
-	var atajo := Shortcut.new()
-	atajo.events = [tecla]
-	abrir.shortcut = atajo   # Esc también pausa y continúa
-	abrir.shortcut_in_tooltip = false
-	abrir.pressed.connect(func(): pausar(not get_tree().paused))
-	capa.add_child(abrir)
-	abrir.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
-
-	_pausa = ColorRect.new()
-	_pausa.color = Color(0, 0, 0, 0.65)
-	_pausa.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_pausa.visible = false
-	capa.add_child(_pausa)
-
-	var centro := CenterContainer.new()
-	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_pausa.add_child(centro)
-	var columna := VBoxContainer.new()
-	columna.add_theme_constant_override("separation", 14)
-	centro.add_child(columna)
-
-	_columna = columna
-	_continuar = _boton(columna, "Continuar", func(): pausar(false))
-	_boton(columna, "Reiniciar carrera", func():
-		pausar(false)
-		get_tree().reload_current_scene())
-	_boton(columna, "Menú principal", func():
-		pausar(false)
-		get_tree().change_scene_to_file(MENU))
-
-
-func _boton(padre: Node, texto: String, accion: Callable) -> Button:
-	var boton := Button.new()
-	boton.text = texto
-	boton.custom_minimum_size = Vector2(320, 64)
-	boton.add_theme_font_size_override("font_size", 24)
-	boton.pressed.connect(accion)
-	padre.add_child(boton)
-	return boton
+	_pausa = Pausa.new()
+	_pausa.reiniciar_texto = "Reiniciar carrera"
+	add_child(_pausa)
 
 
 # Al cruzar la meta: se detiene todo y se muestra el resultado.
 func _mostrar_resultado(lugar: int, premio: int, copa: String) -> void:
-	_terminada = true
+	_pausa.terminada = true
 	get_tree().paused = true
+	var _columna: VBoxContainer = _pausa.columna
 	for hijo in _columna.get_children():
 		hijo.queue_free()
 	var texto := Label.new()
@@ -172,27 +122,14 @@ func _mostrar_resultado(lugar: int, premio: int, copa: String) -> void:
 	orden.add_theme_font_size_override("font_size", 20)
 	_columna.add_child(orden)
 	var seguir := "Siguiente nivel" if lugar <= 3 else "Reintentar"
-	var boton := _boton(_columna, seguir, func():
+	var boton: Button = _pausa.boton(seguir, func():
 		Datos.preparar_carrera()
 		get_tree().paused = false
 		get_tree().reload_current_scene())
-	_boton(_columna, "Menú principal", func():
-		get_tree().paused = false
-		get_tree().change_scene_to_file(MENU))
-	_pausa.visible = true
+	_pausa.boton("Menú principal", _pausa.salir_al_menu)
+	_pausa.fondo.visible = true
 	boton.grab_focus.call_deferred()
 
 
 func pausar(si: bool) -> void:
-	if _terminada:
-		return
-	get_tree().paused = si
-	_pausa.visible = si
-	if si:
-		_continuar.grab_focus()
-
-
-# Botón "atrás" de Android.
-func _notification(que: int) -> void:
-	if que == NOTIFICATION_WM_GO_BACK_REQUEST and _pausa:
-		pausar(not get_tree().paused)
+	_pausa.pausar(si)

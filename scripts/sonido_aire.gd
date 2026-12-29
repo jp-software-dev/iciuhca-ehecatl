@@ -3,6 +3,7 @@ extends Node
 # Sonidos del modo aéreo, sintetizados por código (recurso propio): motor de
 # jet o aspas de helicóptero, metralleta, misil, explosión y aviso de mira.
 const FRECUENCIA := 22050
+const Ajustes := preload("res://scripts/ajustes.gd")
 
 var _motor: AudioStreamPlayer
 var _sonidos := {}   # nombre -> reproductor
@@ -14,8 +15,10 @@ func _init(heli := false) -> void:
 
 
 func _ready() -> void:
+	Ajustes.preparar()
 	_motor = _reproductor(_onda_motor(), true)
 	_motor.volume_linear = 0.35
+	_motor.bus = "Motor"
 	_motor.play()
 	# [duración, suavizado del ruido, caída, tono, peso del tono, volumen]
 	var recetas := {
@@ -30,6 +33,7 @@ func _ready() -> void:
 		var sonido := _reproductor(_onda_golpe(r[0], r[1], r[2], r[3], r[4]), false)
 		sonido.volume_linear = r[5]
 		sonido.max_polyphony = 4
+		sonido.bus = "Efectos"
 		_sonidos[nombre] = sonido
 
 
