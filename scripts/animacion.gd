@@ -28,13 +28,13 @@ func _ready() -> void:
 			_ruedas.append([hijo, hijo.position.z < 0.0])
 	_rumbo_antes = _auto.rotation.y
 	_humo = _crear_humo()
-	_auto.add_child(_humo)
+	_auto.add_child.call_deferred(_humo)   # el rival aún se está armando
 
 
 func _physics_process(delta: float) -> void:
 	var rapidez := 0.0
 	if _auto is CharacterBody3D:
-		rapidez = -_auto.global_transform.basis.z.dot(_auto.velocity) * -1.0
+		rapidez = (-_auto.global_transform.basis.z).dot(_auto.velocity)   # el frente es -Z
 	else:
 		rapidez = _auto.rapidez
 	var viraje := wrapf(_auto.rotation.y - _rumbo_antes, -PI, PI) / delta   # rad/s
@@ -58,7 +58,8 @@ func _physics_process(delta: float) -> void:
 		_chasis.rotation.z = lerpf(_chasis.rotation.z, -inclinacion, suave)
 	_chasis.rotation.x = lerpf(_chasis.rotation.x, cabeceo, suave)
 
-	_humo.emitting = _auto.derrapando
+	if _humo.is_inside_tree():
+		_humo.emitting = _auto.derrapando
 
 
 func _crear_humo() -> CPUParticles3D:
