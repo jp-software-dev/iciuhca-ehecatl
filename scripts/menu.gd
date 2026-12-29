@@ -56,13 +56,6 @@ func _ready() -> void:
 	final.add_theme_constant_override("separation", 10)
 	columna.add_child(final)
 
-	var jugar := _boton("Contrarreloj", Vector2(320, 56))
-	jugar.name = "Jugar"
-	jugar.pressed.connect(func():
-		Datos.preparar_contrarreloj()
-		get_tree().change_scene_to_file(PISTA))
-	final.add_child(jugar)
-
 	var tienda := _boton("Tienda", Vector2(200, 56))
 	tienda.name = "Tienda"
 	tienda.pressed.connect(func(): get_tree().change_scene_to_file("res://escenas/tienda.tscn"))
@@ -74,6 +67,16 @@ func _ready() -> void:
 		salir.pressed.connect(func(): get_tree().quit())
 		final.add_child(salir)
 
+
+	# La práctica va aparte: no da monedas ni avanza niveles.
+	columna.add_child(_texto("Solo para practicar", 18, Color(0.55, 0.62, 0.72)))
+	var practica := _boton("Práctica contrarreloj", Vector2(260, 40))
+	practica.add_theme_font_size_override("font_size", 18)
+	practica.name = "Practica"
+	practica.pressed.connect(func():
+		Datos.preparar_contrarreloj()
+		get_tree().change_scene_to_file(PISTA))
+	columna.add_child(practica)
 
 func _texto(contenido: String, tamano: int, color: Color) -> Label:
 	var etiqueta := Label.new()
