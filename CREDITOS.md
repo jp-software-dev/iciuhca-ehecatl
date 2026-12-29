@@ -17,6 +17,7 @@
 | Partículas y líneas de velocidad (efectos.gd) | Propio, generado por código |
 | Árboles y palmeras (vegetacion.gd) | Propio, generado por código |
 | Relieve del modo aéreo (terreno.gd) | Propio, generado por código |
+| Videos e imágenes de `docs/` | Propios, grabados desde el juego |
 | Iconos y festejo (icono.gd, victoria.gd) | Propio, dibujados por código |
 | Sonidos del modo aéreo y mira (sonido_aire.gd, mira.gd) | Propio, sintetizados y dibujados por código |
 
