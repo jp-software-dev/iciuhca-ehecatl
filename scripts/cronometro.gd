@@ -89,7 +89,7 @@ func _metros(p: Vector2) -> float:
 
 # Un récord por pista y auto. El primer auto conserva la clave original.
 func _clave() -> String:
-	var clave: String = Datos.PAISAJES[Datos.paisaje].id
+	var clave: String = "%s_%d" % [Datos.PAISAJES[Datos.paisaje].id, Datos.semilla_pista]
 	if Datos.auto > 0:
 		clave += "_" + Datos.AUTOS[Datos.auto].id
 	return clave
