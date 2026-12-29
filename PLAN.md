@@ -12,6 +12,7 @@ Se publicará más adelante. Lo terrestre y lo aéreo son modos separados.
 - Pantalla dividida para dos jugadores (solo PC).
 
 ## Sigue
+- Mejorar el diseño visual (se va a guiar con indicaciones que se compartirán).
 1. Probar en Android (falta instalar plantillas y SDK).
 2. Ajustar dificultad y manejo de los modos nuevos con pruebas a mano.
 3. Sonidos propios de aviones, helicópteros y disparos, y música.

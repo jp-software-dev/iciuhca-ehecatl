@@ -85,7 +85,7 @@ func _ready() -> void:
 	for k in 3:
 		var rival := _crear_vehiculo(Datos.AUTOS[i].tipo, colores[k], [2.0, -5.0, 5.0][k])
 		# Como tu vehículo de fábrica, un poco menos: se ganan con nitro y mejoras.
-		rival.velocidad_maxima = Datos.AUTOS[i].ajustes.get("velocidad_maxima", 30.0) * (0.98 - k * 0.04)
+		rival.velocidad_maxima = Datos.AUTOS[i].ajustes.get("velocidad_maxima", 30.0) * (1.02 - k * 0.05)
 		rival.nombre = NOMBRES[k]
 		rivales.append(rival)
 
@@ -253,7 +253,7 @@ func _physics_process(delta: float) -> void:
 	_info.text = "%d km/h\nLugar %d/4\nMeta: %d m\nPiruetas: %d\nNitro: %d%%" % [
 		roundi(jugador.rapidez * 3.6), lugar, maxi(0, int(LARGO - jugador.s)), puntos, roundi(jugador.nitro * 100.0)]
 	if jugador.llegada > 0.0 and not terminado:
-		_terminar("%d.° lugar" % lugar, "Puntos de saltos: %d" % puntos, PREMIOS[lugar - 1] + puntos / 25, lugar)
+		_terminar("%d.° lugar" % lugar, "Puntos de saltos: %d" % puntos, PREMIOS[lugar - 1] + puntos / 40, lugar)
 
 
 func _mover(v: Vehiculo, delta: float, gas: bool, freno: bool, lado: float, pirueta: bool, turbo: bool, es_jugador: bool) -> void:
@@ -349,7 +349,7 @@ func _aterrizar(v: Vehiculo, angulo: float, es_jugador: bool) -> void:
 	elif es_jugador and v.tiempo_aire > 0.45:
 		var giros := roundi(v.vuelta / TAU)
 		# Más largo y más alto vale más; con nitro, el doble.
-		var ganados := int((v.tiempo_aire * 100.0 + v.alto * 80.0) * (2.0 if v.salto_nitro else 1.0)) + giros * 500
+		var ganados := int((v.tiempo_aire * 100.0 + v.alto * 30.0) * (2.0 if v.salto_nitro else 1.0)) + giros * 500
 		puntos += ganados
 		var nombre := "¡Salto con nitro x2!" if v.salto_nitro else ("¡Gran salto!" if v.alto > 2.5 else "¡Salto!")
 		if giros > 0:
