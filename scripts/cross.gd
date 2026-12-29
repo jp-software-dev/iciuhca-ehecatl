@@ -12,6 +12,7 @@ const NOMBRES: Array[String] = ["Ráfaga", "Granizo", "Sombra"]
 
 # Cuerpo sin choques; así el sonido del motor funciona igual que en la pista.
 const Efectos := preload("res://scripts/efectos.gd")
+const Huellas := preload("res://scripts/huellas.gd")
 # [pista, campo, árboles] de cada paisaje.
 const SUELOS := {
 	"bosque": [Color(0.5, 0.33, 0.18), Color(0.3, 0.52, 0.22), Color(0.11, 0.36, 0.17)],
@@ -62,6 +63,7 @@ var gasto_nitro := 0.3
 var _lugar := "bosque"
 var _hora := 0
 var _polvo: CPUParticles3D
+var _huellas: MultiMeshInstance3D
 var _lineas: Control
 var frenado := 30.0
 var recarga := 0.05
@@ -81,6 +83,8 @@ func _ready() -> void:
 	var color: Color = SUELOS[_lugar][0]
 	_polvo = Efectos.nube(Color(color.lightened(0.25), 0.35), 0.2, 40, 0.7, 4.0, Vector3(0, -3, 0))
 	add_child(_polvo)
+	_huellas = Huellas.new()
+	add_child(_huellas)
 	_crear_adornos()
 	_crear_horizonte()
 
@@ -131,8 +135,7 @@ func _ready() -> void:
 			faro.spot_angle = 34.0
 			jugador.add_child(faro)
 	_crear_interfaz(letreros)
-	_lineas = Efectos.new()
-	_capa.add_child(_lineas)
+	_lineas = Efectos.velocidad(self)
 	var ayuda := _letrero(19)
 	ayuda.text = "Shift: nitro  ·  Espacio: %s  ·  R: centrar" % ("pirueta en el aire" if moto else "freno de mano")
 	ayuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -328,6 +331,9 @@ func _physics_process(delta: float) -> void:
 		_mover(r, delta, quiere, false, clampf(meta - r.x, -1.0, 1.0), false, false, false)
 
 	_seguir(delta)
+	for v in [jugador] + rivales:
+		if not v.en_aire and v.rapidez > 3.0:
+			_huellas.marcar(v, v.altura, 0.0 if moto else 1.0)
 	var turbo := jugador.turbo and not terminado
 	_lineas.fuerza = move_toward(_lineas.fuerza, 1.0 if turbo else 0.0, delta * 4.0)
 	_polvo.position = jugador.position - jugador.global_basis.z * -1.4

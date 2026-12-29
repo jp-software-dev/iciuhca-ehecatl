@@ -7,6 +7,7 @@ const Animacion := preload("res://scripts/animacion.gd")
 const Modelos := preload("res://scripts/modelos.gd")
 const Rival := preload("res://scripts/rival.gd")
 const Efectos := preload("res://scripts/efectos.gd")
+const Huellas := preload("res://scripts/huellas.gd")
 
 const COLORES: Array[Color] = [
 	Color(0.1, 0.6, 0.25), Color(0.55, 0.2, 0.7), Color(0.95, 0.95, 0.95),
@@ -37,6 +38,7 @@ var _detalle: Label
 var _tabla: Label
 var _aviso: Label
 var _numero := ""
+var _huellas: MultiMeshInstance3D   # solo cuando hay nieve
 
 
 func preparar(pista: Node3D) -> void:
@@ -68,6 +70,9 @@ func preparar(pista: Node3D) -> void:
 		rival.iniciar(PARRILLA[i])
 		rivales.append(rival)
 	_crear_letreros()
+	if Datos.clima == "nevada" or Datos.PAISAJES[Datos.paisaje].id == "nevado":
+		_huellas = Huellas.new(Color(0.95, 0.97, 1.0, 0.4))
+		pista.add_child(_huellas)
 
 
 func _crear_rival(tipo: String, color: Color) -> AnimatableBody3D:
@@ -136,6 +141,10 @@ func _physics_process(delta: float) -> void:
 	_detalle.text = "Vuelta %d/%d  ·  Nivel %d" % [vuelta, vueltas, Datos.nivel_actual + 1]
 
 	_tabla.text = tabla()
+
+	if _huellas:
+		for auto: Node3D in [_auto] + rivales:
+			_huellas.marcar(auto, 0.0, 0.95)
 
 	if not acabada and _s_jugador >= meta:
 		_terminar()
