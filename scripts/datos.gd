@@ -1,0 +1,281 @@
+@tool
+extends RefCounted
+
+# Paisajes, autos, horarios, lo que eligió el jugador y su progreso.
+# Para agregar un auto, copia un bloque de AUTOS y cambia sus valores.
+# Cada paisaje tiene su pista: esquinas (x, z) en metros, con vueltas de 90°.
+# La salida está en (0, 0) hacia -Z. "atajo" une dos rectas; "rampas" son centros.
+const PAISAJES: Array[Dictionary] = [
+	{
+		"rampas": [Vector2(0, -28), Vector2(30, 75)], "atajo": [Vector2(70, -22), Vector2(70, 47)],
+		"id": "ciudad", "nombre": "Ciudad",
+		"suelo": Color(0.45, 0.43, 0.4), "asfalto": Color(0.17, 0.18, 0.2),
+		"barreras": [Color(0.82, 0.1, 0.12), Color(0.93, 0.93, 0.9)],
+		"esquinas": [Vector2(0, -70), Vector2(70, -70), Vector2(70, -10), Vector2(35, -10),
+			Vector2(35, 35), Vector2(70, 35), Vector2(70, 75), Vector2(-60, 75),
+			Vector2(-60, -20), Vector2(-35, -20), Vector2(-35, 45), Vector2(0, 45)],
+	},
+	{
+		"rampas": [Vector2(0, -30), Vector2(-40, 70)], "atajo": [Vector2(-65, -42), Vector2(-65, 22)],
+		"id": "nevado", "nombre": "Nieve",
+		"suelo": Color(0.74, 0.79, 0.88), "asfalto": Color(0.24, 0.27, 0.32),
+		"barreras": [Color(0.1, 0.3, 0.7), Color(0.95, 0.6, 0.1)],
+		"esquinas": [Vector2(0, -75), Vector2(-65, -75), Vector2(-65, -30), Vector2(-30, -30),
+			Vector2(-30, 10), Vector2(-65, 10), Vector2(-65, 70), Vector2(0, 70)],
+	},
+	{
+		"rampas": [Vector2(0, -28), Vector2(75, -5)], "atajo": [Vector2(75, 45), Vector2(30, 45)],
+		"id": "sonora", "nombre": "Desierto",
+		"suelo": Color(0.7, 0.5, 0.29), "asfalto": Color(0.25, 0.2, 0.18),
+		"barreras": [Color(0.55, 0.25, 0.12), Color(0.95, 0.85, 0.6)],
+		"esquinas": [Vector2(0, -80), Vector2(75, -80), Vector2(75, 80), Vector2(40, 80),
+			Vector2(40, 45), Vector2(0, 45)],
+	},
+	{
+		"rampas": [Vector2(0, -20), Vector2(45, 60)], "atajo": [Vector2(75, -32), Vector2(75, 32)],
+		"id": "oaxaca", "nombre": "Costa",
+		"suelo": Color(0.72, 0.6, 0.38), "asfalto": Color(0.22, 0.22, 0.24),
+		"barreras": [Color(0.05, 0.6, 0.65), Color(0.95, 0.95, 0.9)],
+		"esquinas": [Vector2(0, -60), Vector2(35, -60), Vector2(35, -85), Vector2(75, -85),
+			Vector2(75, -20), Vector2(45, -20), Vector2(45, 20), Vector2(75, 20),
+			Vector2(75, 60), Vector2(0, 60)],
+	},
+	{
+		"rampas": [Vector2(-75, 0)], "atajo": [Vector2(-25, -50), Vector2(-75, -50)],
+		"id": "bosque", "nombre": "Bosque",
+		"suelo": Color(0.27, 0.45, 0.22), "asfalto": Color(0.2, 0.19, 0.18),
+		"barreras": [Color(0.45, 0.28, 0.14), Color(0.9, 0.8, 0.35)],
+		"esquinas": [Vector2(0, -50), Vector2(-35, -50), Vector2(-35, -80), Vector2(-75, -80),
+			Vector2(-75, 75), Vector2(-40, 75), Vector2(-40, 40), Vector2(0, 40)],
+	},
+]
+
+const AUTOS: Array[Dictionary] = [
+	{
+		"id": "viento", "precio": 0, "tipo": "calle", "nombre": "Viento", "detalle": "Equilibrado",
+		"color": Color(0.85, 0.12, 0.1),
+		"ajustes": {},   # usa los valores de auto.gd
+	},
+	{
+		"id": "rayo", "precio": 300, "tipo": "pista", "nombre": "Rayo", "detalle": "Veloz, gira menos",
+		"color": Color(0.1, 0.35, 0.85),
+		"ajustes": {"velocidad_maxima": 36.0, "aceleracion": 16.0, "giro": 1.9},
+	},
+	{
+		"id": "jaguar", "precio": 500, "tipo": "pista", "nombre": "Cometa", "detalle": "Derrapa fácil",
+		"color": Color(0.95, 0.65, 0.05),
+		"ajustes": {"velocidad_maxima": 28.0, "agarre": 6.0, "agarre_derrape": 0.9, "giro_derrape": 1.6},
+	},
+	{
+		"id": "aguila", "precio": 1200, "tipo": "pista", "nombre": "Halcón", "detalle": "El más completo",
+		"color": Color(0.45, 0.12, 0.6),
+		"ajustes": {"velocidad_maxima": 35.0, "aceleracion": 22.0, "agarre": 9.0, "giro": 2.3},
+	},
+	{
+		"id": "bisonte", "precio": 600, "tipo": "todoterreno", "nombre": "Bisonte", "detalle": "Todoterreno firme",
+		"color": Color(0.3, 0.42, 0.18),
+		"ajustes": {"velocidad_maxima": 27.0, "aceleracion": 20.0, "agarre": 11.0},
+	},
+	{
+		"id": "titan", "precio": 1000, "tipo": "todoterreno", "nombre": "Titán", "detalle": "Todoterreno potente",
+		"color": Color(0.9, 0.38, 0.05),
+		"ajustes": {"velocidad_maxima": 32.0, "aceleracion": 24.0, "agarre": 12.0, "giro": 2.4},
+	},
+]
+
+# La misma pista con distinta luz. "sol" son los grados (altura, rumbo).
+const HORARIOS: Array[Dictionary] = [
+	{
+		"nombre": "Día", "cielo": Color(0.5, 0.72, 0.95),
+		"ambiente": Color(0.75, 0.78, 0.85), "energia_ambiente": 0.6,
+		"sol": Vector2(-50, 30), "color_sol": Color.WHITE, "energia_sol": 1.0,
+		"noche": false,
+	},
+	{
+		"nombre": "Atardecer", "cielo": Color(0.96, 0.52, 0.3),
+		"ambiente": Color(0.6, 0.45, 0.62), "energia_ambiente": 1.0,
+		"sol": Vector2(-24, 70), "color_sol": Color(1.0, 0.6, 0.3), "energia_sol": 1.2,
+		"noche": false,
+	},
+	{
+		"nombre": "Noche", "cielo": Color(0.03, 0.04, 0.11),
+		"ambiente": Color(0.35, 0.42, 0.7), "energia_ambiente": 0.45,
+		"sol": Vector2(-60, -40), "color_sol": Color(0.55, 0.65, 1.0), "energia_sol": 0.2,   # luna
+		"noche": true,
+	},
+]
+
+# Cada nivel de mejora suma "extra" a esa propiedad del auto.
+const MEJORAS: Array[Dictionary] = [
+	{"id": "motor", "nombre": "Motor (velocidad)", "propiedad": "velocidad_maxima", "extra": 1.5},
+	{"id": "turbo", "nombre": "Turbo (aceleración)", "propiedad": "aceleracion", "extra": 2.0},
+	{"id": "llantas", "nombre": "Llantas (agarre)", "propiedad": "agarre", "extra": 1.0},
+]
+const COSTO_MEJORA := [100, 200, 350]   # nivel 1, 2 y 3
+
+# "original" usa el color propio de cada auto.
+const PINTURAS: Array[Dictionary] = [
+	{"id": "original", "nombre": "Original", "precio": 0, "color": Color.BLACK},
+	{"id": "negro", "nombre": "Negro", "precio": 80, "color": Color(0.06, 0.06, 0.08)},
+	{"id": "blanco", "nombre": "Blanco", "precio": 80, "color": Color(0.93, 0.94, 0.96)},
+	{"id": "rosa", "nombre": "Magenta", "precio": 120, "color": Color(0.89, 0.0, 0.48)},
+	{"id": "jade", "nombre": "Verde", "precio": 120, "color": Color(0.0, 0.66, 0.42)},
+	{"id": "oro", "nombre": "Oro", "precio": 300, "color": Color(0.95, 0.75, 0.2)},
+]
+
+static var comprados: Array = ["viento"]     # autos
+static var pinturas: Array = ["original"]    # pinturas compradas
+static var pintura_de := {}                  # id de auto -> id de pintura
+static var niveles_mejora := {}              # "auto/mejora" -> 0 a 3
+
+static var horario := 0
+static var paisaje := 0
+static var auto := 0
+
+# ---------- Campeonato: copas de 10 niveles, sin fin ----------
+const NIVELES_POR_PAISAJE := 10
+const PREMIOS := [100, 70, 50, 20, 20, 20]   # monedas según el lugar
+
+const PUNTOS_COPA := [10, 7, 5]   # solo se avanza del 1.° al 3.°
+const BONO_COPA := [500, 300, 150]
+const MEDALLAS := ["Oro", "Plata", "Bronce"]
+
+static var copa_puntos := 0
+static var copas := [0, 0, 0]   # oro, plata, bronce
+static var carrera := false   # false = contrarreloj
+static var nivel := 0         # siguiente nivel por ganar
+static var nivel_actual := 0  # el que se está corriendo
+static var monedas := 0
+static var semilla := 0       # orden al azar de los paisajes
+static var ruta_progreso := "user://progreso.cfg"
+
+
+# Los niveles no se acaban: cada bloque de 10 es una copa en un paisaje.
+# Cada vuelta por los 5 paisajes sale en un orden distinto.
+static func paisaje_de(n: int) -> int:
+	@warning_ignore("integer_division")
+	var bloque := n / NIVELES_POR_PAISAJE
+	var azar := RandomNumberGenerator.new()
+	@warning_ignore("integer_division")
+	azar.seed = semilla + bloque / PAISAJES.size()
+	var orden := range(PAISAJES.size())
+	for i in range(orden.size() - 1, 0, -1):
+		var j := azar.randi_range(0, i)
+		var temporal: int = orden[i]
+		orden[i] = orden[j]
+		orden[j] = temporal
+	return orden[bloque % PAISAJES.size()]
+
+
+static func copa_de(n: int) -> int:
+	@warning_ignore("integer_division")
+	return n / NIVELES_POR_PAISAJE + 1
+
+
+# Deja listo el paisaje y un horario al azar para el nivel que toca.
+static func preparar_carrera() -> void:
+	carrera = true
+	nivel_actual = nivel
+	paisaje = paisaje_de(nivel_actual)
+	horario = randi() % HORARIOS.size()
+
+
+# Suma puntos al ganar un nivel. Al cerrar la copa regresa su aviso y paga el bono.
+static func avanzar_nivel(lugar: int) -> String:
+	copa_puntos += PUNTOS_COPA[lugar - 1]
+	nivel += 1
+	if nivel % NIVELES_POR_PAISAJE != 0:
+		return ""
+	var medalla := 2
+	if copa_puntos >= 85:
+		medalla = 0
+	elif copa_puntos >= 65:
+		medalla = 1
+	copas[medalla] += 1
+	monedas += BONO_COPA[medalla]
+	var aviso := "Copa %d: %s  (%d puntos)  +%d monedas" % [
+		copa_de(nivel - 1), MEDALLAS[medalla], copa_puntos, BONO_COPA[medalla]]
+	copa_puntos = 0
+	return aviso
+
+
+static func cargar_progreso() -> void:
+	var archivo := ConfigFile.new()
+	if archivo.load(ruta_progreso) == OK:
+		nivel = archivo.get_value("campeonato", "nivel", 0)
+		monedas = archivo.get_value("campeonato", "monedas", 0)
+		semilla = archivo.get_value("campeonato", "semilla", 0)
+	copa_puntos = archivo.get_value("campeonato", "copa_puntos", 0)
+	copas = archivo.get_value("campeonato", "copas", [0, 0, 0])
+	comprados = archivo.get_value("tienda", "autos", ["viento"])
+	pinturas = archivo.get_value("tienda", "pinturas", ["original"])
+	pintura_de = archivo.get_value("tienda", "pintura_de", {})
+	niveles_mejora = archivo.get_value("tienda", "mejoras", {})
+	auto = archivo.get_value("tienda", "auto", 0)
+	if auto < 0 or auto >= AUTOS.size() or not AUTOS[auto].id in comprados:
+		auto = 0
+	if semilla == 0:
+		semilla = randi_range(1, 1000000)
+		guardar_progreso()
+
+
+static func guardar_progreso() -> void:
+	var archivo := ConfigFile.new()
+	archivo.set_value("campeonato", "nivel", nivel)
+	archivo.set_value("campeonato", "monedas", monedas)
+	archivo.set_value("campeonato", "semilla", semilla)
+	archivo.set_value("campeonato", "copa_puntos", copa_puntos)
+	archivo.set_value("campeonato", "copas", copas)
+	archivo.set_value("tienda", "autos", comprados)
+	archivo.set_value("tienda", "pinturas", pinturas)
+	archivo.set_value("tienda", "pintura_de", pintura_de)
+	archivo.set_value("tienda", "mejoras", niveles_mejora)
+	archivo.set_value("tienda", "auto", auto)
+	var error := archivo.save(ruta_progreso)
+	if error != OK:
+		push_warning("No se pudo guardar el progreso: %s" % error_string(error))
+
+
+# ---------- Tienda ----------
+static func _pagar(precio: int) -> bool:
+	if monedas < precio:
+		return false
+	monedas -= precio
+	return true
+
+
+static func comprar_auto(i: int) -> void:
+	var id: String = AUTOS[i].id
+	if not id in comprados and _pagar(AUTOS[i].precio):
+		comprados.append(id)
+		auto = i
+	guardar_progreso()
+
+
+static func nivel_mejora(i: int, mejora: int) -> int:
+	return niveles_mejora.get("%s/%s" % [AUTOS[i].id, MEJORAS[mejora].id], 0)
+
+
+static func comprar_mejora(i: int, mejora: int) -> void:
+	var n := nivel_mejora(i, mejora)
+	if AUTOS[i].id in comprados and n < COSTO_MEJORA.size() and _pagar(COSTO_MEJORA[n]):
+		niveles_mejora["%s/%s" % [AUTOS[i].id, MEJORAS[mejora].id]] = n + 1
+	guardar_progreso()
+
+
+# Compra la pintura si hace falta y la pone en ese auto.
+static func usar_pintura(i: int, p: int) -> void:
+	var id: String = PINTURAS[p].id
+	if not id in pinturas and _pagar(PINTURAS[p].precio):
+		pinturas.append(id)
+	if id in pinturas:
+		pintura_de[AUTOS[i].id] = id
+	guardar_progreso()
+
+
+static func color_de(i: int) -> Color:
+	var id: String = pintura_de.get(AUTOS[i].id, "original")
+	for pintura in PINTURAS:
+		if pintura.id == id and id != "original":
+			return pintura.color
+	return AUTOS[i].color

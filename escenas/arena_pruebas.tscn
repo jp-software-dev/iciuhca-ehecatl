@@ -1,0 +1,360 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/auto.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/camara.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/tactil.gd" id="4"]
+
+[sub_resource type="StandardMaterial3D" id="m_suelo"]
+albedo_color = Color(0.22, 0.23, 0.26, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_auto"]
+albedo_color = Color(0.85, 0.12, 0.1, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_cabina"]
+albedo_color = Color(0.1, 0.15, 0.25, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_rueda"]
+albedo_color = Color(0.04, 0.04, 0.04, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_poste"]
+albedo_color = Color(1, 0.6, 0.05, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_muro"]
+albedo_color = Color(0.1, 0.55, 0.5, 1)
+
+[sub_resource type="BoxMesh" id="suelo"]
+material = SubResource("m_suelo")
+size = Vector3(120, 1, 120)
+
+[sub_resource type="BoxShape3D" id="s_suelo"]
+size = Vector3(120, 1, 120)
+
+[sub_resource type="BoxMesh" id="carro"]
+material = SubResource("m_auto")
+size = Vector3(2, 0.6, 4)
+
+[sub_resource type="BoxMesh" id="cabina"]
+material = SubResource("m_cabina")
+size = Vector3(1.7, 0.6, 1.8)
+
+[sub_resource type="BoxMesh" id="rueda"]
+material = SubResource("m_rueda")
+size = Vector3(0.4, 0.8, 0.8)
+
+[sub_resource type="BoxShape3D" id="s_auto"]
+size = Vector3(2.2, 1, 4)
+
+[sub_resource type="BoxMesh" id="poste"]
+material = SubResource("m_poste")
+size = Vector3(1, 2, 1)
+
+[sub_resource type="BoxShape3D" id="s_poste"]
+size = Vector3(1, 2, 1)
+
+[sub_resource type="BoxMesh" id="muro_x"]
+material = SubResource("m_muro")
+size = Vector3(120, 2, 1)
+
+[sub_resource type="BoxShape3D" id="s_muro_x"]
+size = Vector3(120, 2, 1)
+
+[sub_resource type="BoxMesh" id="muro_z"]
+material = SubResource("m_muro")
+size = Vector3(1, 2, 120)
+
+[sub_resource type="BoxShape3D" id="s_muro_z"]
+size = Vector3(1, 2, 120)
+
+[sub_resource type="Environment" id="cielo"]
+background_mode = 1
+background_color = Color(0.5, 0.72, 0.95, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.78, 0.85, 1)
+ambient_light_energy = 0.6
+
+[node name="Pista" type="Node3D"]
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("cielo")
+
+[node name="Sol" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.383, 0.321, 0, 0.643, 0.766, -0.5, -0.663, 0.557, 0, 10, 0)
+shadow_enabled = true
+
+[node name="Suelo" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Malla" type="MeshInstance3D" parent="Suelo"]
+mesh = SubResource("suelo")
+
+[node name="Colision" type="CollisionShape3D" parent="Suelo"]
+shape = SubResource("s_suelo")
+
+[node name="MuroNorte" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -60)
+
+[node name="Malla" type="MeshInstance3D" parent="MuroNorte"]
+mesh = SubResource("muro_x")
+
+[node name="Colision" type="CollisionShape3D" parent="MuroNorte"]
+shape = SubResource("s_muro_x")
+
+[node name="MuroSur" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 60)
+
+[node name="Malla" type="MeshInstance3D" parent="MuroSur"]
+mesh = SubResource("muro_x")
+
+[node name="Colision" type="CollisionShape3D" parent="MuroSur"]
+shape = SubResource("s_muro_x")
+
+[node name="MuroOeste" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -60, 1, 0)
+
+[node name="Malla" type="MeshInstance3D" parent="MuroOeste"]
+mesh = SubResource("muro_z")
+
+[node name="Colision" type="CollisionShape3D" parent="MuroOeste"]
+shape = SubResource("s_muro_z")
+
+[node name="MuroEste" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 1, 0)
+
+[node name="Malla" type="MeshInstance3D" parent="MuroEste"]
+mesh = SubResource("muro_z")
+
+[node name="Colision" type="CollisionShape3D" parent="MuroEste"]
+shape = SubResource("s_muro_z")
+
+[node name="Postes" type="Node3D" parent="."]
+
+[node name="Poste1" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 1, -36)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste1"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste1"]
+shape = SubResource("s_poste")
+
+[node name="Poste2" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 1, -18)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste2"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste2"]
+shape = SubResource("s_poste")
+
+[node name="Poste3" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 1, 0)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste3"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste3"]
+shape = SubResource("s_poste")
+
+[node name="Poste4" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 1, 18)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste4"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste4"]
+shape = SubResource("s_poste")
+
+[node name="Poste5" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 1, 36)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste5"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste5"]
+shape = SubResource("s_poste")
+
+[node name="Poste6" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 1, -36)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste6"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste6"]
+shape = SubResource("s_poste")
+
+[node name="Poste7" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 1, -18)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste7"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste7"]
+shape = SubResource("s_poste")
+
+[node name="Poste8" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 1, 0)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste8"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste8"]
+shape = SubResource("s_poste")
+
+[node name="Poste9" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 1, 18)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste9"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste9"]
+shape = SubResource("s_poste")
+
+[node name="Poste10" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 1, 36)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste10"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste10"]
+shape = SubResource("s_poste")
+
+[node name="Poste11" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 1, -36)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste11"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste11"]
+shape = SubResource("s_poste")
+
+[node name="Poste12" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 1, -18)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste12"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste12"]
+shape = SubResource("s_poste")
+
+[node name="Poste13" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 1, 0)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste13"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste13"]
+shape = SubResource("s_poste")
+
+[node name="Poste14" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 1, 18)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste14"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste14"]
+shape = SubResource("s_poste")
+
+[node name="Poste15" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 1, 36)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste15"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste15"]
+shape = SubResource("s_poste")
+
+[node name="Poste16" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 1, -36)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste16"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste16"]
+shape = SubResource("s_poste")
+
+[node name="Poste17" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 1, -18)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste17"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste17"]
+shape = SubResource("s_poste")
+
+[node name="Poste18" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 1, 0)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste18"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste18"]
+shape = SubResource("s_poste")
+
+[node name="Poste19" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 1, 18)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste19"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste19"]
+shape = SubResource("s_poste")
+
+[node name="Poste20" type="StaticBody3D" parent="Postes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 1, 36)
+
+[node name="Malla" type="MeshInstance3D" parent="Postes/Poste20"]
+mesh = SubResource("poste")
+
+[node name="Colision" type="CollisionShape3D" parent="Postes/Poste20"]
+shape = SubResource("s_poste")
+
+[node name="Auto" type="CharacterBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+script = ExtResource("1")
+
+[node name="Carroceria" type="MeshInstance3D" parent="Auto"]
+mesh = SubResource("carro")
+
+[node name="Cabina" type="MeshInstance3D" parent="Auto"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0.4)
+mesh = SubResource("cabina")
+
+[node name="RuedaDI" type="MeshInstance3D" parent="Auto"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.1, -0.1, -1.3)
+mesh = SubResource("rueda")
+
+[node name="RuedaDD" type="MeshInstance3D" parent="Auto"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1, -0.1, -1.3)
+mesh = SubResource("rueda")
+
+[node name="RuedaTI" type="MeshInstance3D" parent="Auto"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.1, -0.1, 1.3)
+mesh = SubResource("rueda")
+
+[node name="RuedaTD" type="MeshInstance3D" parent="Auto"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1, -0.1, 1.3)
+mesh = SubResource("rueda")
+
+[node name="Colision" type="CollisionShape3D" parent="Auto"]
+shape = SubResource("s_auto")
+
+[node name="Camara" type="Camera3D" parent="." node_paths=PackedStringArray("objetivo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 7)
+current = true
+script = ExtResource("2")
+objetivo = NodePath("../Auto")
+
+[node name="Interfaz" type="CanvasLayer" parent="."]
+
+[node name="Marcador" type="Label" parent="Interfaz" node_paths=PackedStringArray("auto")]
+offset_left = 24.0
+offset_top = 16.0
+offset_right = 320.0
+offset_bottom = 100.0
+theme_override_font_sizes/font_size = 28
+script = ExtResource("3")
+auto = NodePath("../../Auto")
+
+[node name="Tactil" type="CanvasLayer" parent="."]
+script = ExtResource("4")
