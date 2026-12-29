@@ -200,7 +200,33 @@ static func suelo(tipo: String, color: Color, mojado := false) -> StandardMateri
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / s[1]
+	m.detail_enabled = true
+	m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+	m.detail_albedo = _manchas()
+	m.uv2_triplanar = true
+	m.uv2_world_triplanar = true
+	m.uv2_scale = Vector3.ONE / (s[1] * 7.0)
 	return m
+
+
+static func _manchas() -> NoiseTexture2D:
+	if not _ruidos.has("manchas"):
+		var ruido := FastNoiseLite.new()
+		ruido.seed = 5
+		ruido.frequency = 0.018
+		ruido.fractal_octaves = 4
+		var tonos := Gradient.new()
+		tonos.set_color(0, Color(0.68, 0.68, 0.68))
+		tonos.set_color(1, Color(1.0, 1.0, 1.0))
+		var t := NoiseTexture2D.new()
+		t.width = 256
+		t.height = 256
+		t.seamless = true
+		t.noise = ruido
+		t.color_ramp = tonos
+		_ruidos["manchas"] = t
+	return _ruidos["manchas"]
 
 
 # Mar de "ancho" x "largo" cuya orilla queda del lado +X.
@@ -250,7 +276,9 @@ static func montana(semilla: int, base: Color, nieve: bool) -> ArrayMesh:
 			c = Color(0.34, 0.3, 0.28)   # pared de roca
 		if nieve and alto + (n.y - 0.6) * 0.3 > 0.55:
 			c = Color(0.95, 0.96, 1.0)
-		return c.darkened(clampf(0.25 - alto * 0.4, 0.0, 0.25))
+		# Vetas de roca a distintas alturas.
+		c = c.darkened(clampf(0.25 - alto * 0.4, 0.0, 0.25))
+		return c.darkened(0.14 * maxf(sin(alto * 38.0 + p.x * 9.0), 0.0))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in anillos:
@@ -270,6 +298,13 @@ static func montana(semilla: int, base: Color, nieve: bool) -> ArrayMesh:
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
 	m.roughness = 0.95
+	m.albedo_texture = _textura(0.045, false)
+	m.normal_enabled = true
+	m.normal_texture = _textura(0.045, true, 2.0)
+	m.normal_scale = 0.9
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 26.0
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	malla.surface_set_material(0, m)
 	_montanas[clave] = malla

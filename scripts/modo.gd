@@ -11,6 +11,7 @@ const Materiales := preload("res://scripts/materiales.gd")
 const Marcador := preload("res://scripts/marcador.gd")
 const Pausa := preload("res://scripts/pausa.gd")
 const Victoria := preload("res://scripts/victoria.gd")
+const Vegetacion := preload("res://scripts/vegetacion.gd")
 const MENU := "res://escenas/menu.tscn"
 
 var terminado := false
@@ -69,6 +70,19 @@ func _sembrar(malla: Mesh, lugares: Array[Transform3D], color: Color) -> void:
 	var nodo := MultiMeshInstance3D.new()
 	nodo.multimesh = varias
 	nodo.material_override = material(color)
+	add_child(nodo)
+
+
+# Igual, pero la figura trae sus materiales y hace sombra.
+func _plantar(malla: Mesh, lugares: Array[Transform3D]) -> void:
+	var varias := MultiMesh.new()
+	varias.transform_format = MultiMesh.TRANSFORM_3D
+	varias.mesh = malla
+	varias.instance_count = lugares.size()
+	for i in lugares.size():
+		varias.set_instance_transform(i, lugares[i])
+	var nodo := MultiMeshInstance3D.new()
+	nodo.multimesh = varias
 	add_child(nodo)
 
 

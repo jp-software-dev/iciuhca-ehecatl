@@ -4,6 +4,7 @@ extends Node3D
 const Datos := preload("res://scripts/datos.gd")
 const Modelos := preload("res://scripts/modelos.gd")
 const Ambiente := preload("res://scripts/ambiente.gd")
+const Vegetacion := preload("res://scripts/vegetacion.gd")
 const Materiales := preload("res://scripts/materiales.gd")
 const Efectos := preload("res://scripts/efectos.gd")
 const RAPIDEZ := 42.0
@@ -133,16 +134,11 @@ func _caja(tamano: Vector3, lugar: Vector3, material: Material) -> MeshInstance3
 func _arbol(azar: RandomNumberGenerator) -> Node3D:
 	var arbol := Node3D.new()
 	add_child(arbol)
-	var alto := azar.randf_range(3.0, 6.5)
-	for k in 2:
-		var copa := MeshInstance3D.new()
-		var cono := CylinderMesh.new()
-		cono.top_radius = 0.0
-		cono.bottom_radius = alto * (0.3 - k * 0.07)
-		cono.height = alto * 0.65
-		cono.radial_segments = 9
-		copa.mesh = cono
-		copa.material_override = _liso(Color(0.1, 0.34, 0.17))
-		copa.position.y = alto * (0.4 + k * 0.3)
-		arbol.add_child(copa)
+	var alto := azar.randf_range(3.5, 7.0)
+	var copa := MeshInstance3D.new()
+	copa.mesh = Vegetacion.pino(Color(0.11, 0.35, 0.18))
+	copa.scale = Vector3(alto * 0.65, alto, alto * 0.65)
+	copa.position.y = alto / 2.0
+	copa.rotation.y = azar.randf() * TAU
+	arbol.add_child(copa)
 	return arbol

@@ -24,11 +24,13 @@ static func armar(auto: Node3D, tipo: String, pintura: Material, variante := 0) 
 		"pintura": pintura,
 		"vidrio": _acabado(_color(Color(0.08, 0.13, 0.22)), 0.8, 0.06),
 		"negro": _acabado(_color(Color(0.05, 0.05, 0.05)), 0.0, 0.6),
-		"goma": _acabado(_color(Color(0.035, 0.035, 0.04)), 0.0, 0.92),
+		"goma": _grano(_acabado(_color(Color(0.035, 0.035, 0.04)), 0.0, 0.92), 9.0),
 		"metal": _acabado(_color(Color(0.8, 0.82, 0.86)), 0.85, 0.25),
-		"luz": _color(Color(1.0, 0.95, 0.7), true),
+		# Más brillantes que el blanco para que el glow los encienda.
+		"luz": _color(Color(1.0, 0.95, 0.7) * 1.8, true),
 		"freno": _color(Color(0.9, 0.05, 0.05), true),
 	}
+	auto.set_meta("freno", materiales.freno)
 	var clave := tipo if ResourceLoader.exists("res://modelos/%s.glb" % tipo) else "calle"
 	var escena: Node = (load("res://modelos/%s.glb" % clave) as PackedScene).instantiate()
 	var modelo: Node3D = escena.get_node("Modelo")
@@ -60,6 +62,28 @@ static func armar(auto: Node3D, tipo: String, pintura: Material, variante := 0) 
 static func _acabado(m: StandardMaterial3D, metal: float, rugoso: float) -> StandardMaterial3D:
 	m.metallic = metal
 	m.roughness = rugoso
+	return m
+
+
+# Relieve de ruido para que el hule no se vea como plástico liso.
+static var _relieve: NoiseTexture2D
+
+
+static func _grano(m: StandardMaterial3D, repetir: float) -> StandardMaterial3D:
+	if _relieve == null:
+		var ruido := FastNoiseLite.new()
+		ruido.frequency = 0.08
+		_relieve = NoiseTexture2D.new()
+		_relieve.width = 128
+		_relieve.height = 128
+		_relieve.seamless = true
+		_relieve.as_normal_map = true
+		_relieve.bump_strength = 6.0
+		_relieve.noise = ruido
+	m.normal_enabled = true
+	m.normal_texture = _relieve
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * repetir
 	return m
 
 

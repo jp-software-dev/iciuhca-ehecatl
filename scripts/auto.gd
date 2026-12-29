@@ -62,6 +62,12 @@ func _physics_process(delta: float) -> void:
 	var adelante := plana.dot(frente)
 	var lateral := plana - frente * adelante
 
+	# Las calaveras se encienden fuerte al frenar.
+	var frenos: StandardMaterial3D = get_meta("freno", null)
+	if frenos:
+		var frenando := freno_mano or (atras > 0.0 and adelante > 0.5)
+		frenos.albedo_color = Color(0.9, 0.05, 0.05) * (3.0 if frenando else 1.0)
+
 	if avanzar > 0.0:
 		var tope := velocidad_maxima * (1.35 if usando_nitro else 1.0)
 		var empuje := aceleracion * (2.0 if usando_nitro else 1.0)
