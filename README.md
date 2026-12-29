@@ -5,8 +5,8 @@ Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. 
 > En desarrollo. Probado en PC; la prueba en Android está pendiente.
 
 ## Qué tiene
-- **Carrera:** 5 rivales y copas de 10 niveles que no se acaban.
-- **Contrarreloj:** mejor tiempo guardado.
+- **Carrera:** 5 rivales y copas de 10 niveles que no se acaban. Cada nivel sortea paisaje y clase de vehículo: todos corren con deportivos o con camionetas.
+- **Contrarreloj:** pista al azar y mejor tiempo guardado.
 - **5 paisajes:** Ciudad, Nieve, Desierto, Costa y Bosque, con día, atardecer o noche al azar.
 - **Tienda:** autos de pista y todoterreno, mejoras y pinturas.
 - **En pista:** derrape, nitro, rampas y atajos.

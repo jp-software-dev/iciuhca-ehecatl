@@ -4,7 +4,11 @@ extends Node
 const Datos := preload("res://scripts/datos.gd")
 const Trazado := preload("res://scripts/trazado.gd")
 const Modelos := preload("res://scripts/modelos.gd")
-const TIPOS: Array[String] = ["pista", "calle", "todoterreno", "pista", "calle"]
+# Formas de los rivales según la clase de la carrera.
+const TIPOS := {
+	"deportivo": ["pista", "calle", "pista", "pista", "calle"],
+	"todoterreno": ["todoterreno", "todoterreno", "todoterreno", "todoterreno", "todoterreno"],
+}
 const Rival := preload("res://scripts/rival.gd")
 
 const COLORES: Array[Color] = [
@@ -48,8 +52,11 @@ func preparar(pista: Node3D) -> void:
 
 	# Dificultad: sube poco a poco y se queda en el máximo desde el nivel 56.
 	var base := minf(19.0 + Datos.nivel_actual * 0.2, 30.0)
+	var clase: String = Datos.AUTOS[Datos.auto].clase
+	if clase == "todoterreno":
+		base *= 0.92   # las camionetas corren un poco menos
 	for i in PARRILLA.size():
-		var rival := _crear_rival(TIPOS[i], COLORES[i])
+		var rival := _crear_rival(TIPOS[clase][i], COLORES[i])
 		rival.velocidad_maxima = base * (1.04 - i * 0.025)
 		pista.add_child(rival)
 		rival.iniciar(PARRILLA[i])

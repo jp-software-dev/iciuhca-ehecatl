@@ -35,26 +35,21 @@ func _ready() -> void:
 		else:
 			autos.append("%s\nEn la tienda" % auto.nombre)
 			sin_comprar.append(k)
-	_filas_autos(columna, autos, Datos.auto, sin_comprar, func(k: int):
-		Datos.auto = k
-		Datos.guardar_progreso())
+	columna.add_child(_texto("Elige tu deportivo y tu camioneta", 22, Color(0.6, 0.75, 0.9)))
+	_filas_autos(columna, autos, [Datos.auto_de.deportivo, Datos.auto_de.todoterreno], sin_comprar,
+		Datos.elegir_auto)
 
-	# Campeonato: paisaje y horario al azar.
+	# La pista, el horario y la clase de vehículo los pone el juego.
 	var n := Datos.nivel
-	var carrera := _boton("CARRERA  ·  Nivel %d\nCopa %d  ·  %s" % [
-		n + 1, Datos.copa_de(n), Datos.PAISAJES[Datos.paisaje_de(n)].nombre], Vector2(520, 72))
+	var carrera := _boton("CARRERA  ·  Nivel %d  ·  Copa %d\n%s  ·  Solo %s" % [
+		n + 1, Datos.copa_de(n), Datos.PAISAJES[Datos.paisaje_de(n)].nombre,
+		Datos.NOMBRE_CLASE[Datos.clase_de(n)]], Vector2(520, 72))
 	carrera.name = "Carrera"
 	carrera.pressed.connect(func():
 		Datos.preparar_carrera()
 		get_tree().change_scene_to_file(PISTA))
 	columna.add_child(carrera)
 	carrera.grab_focus.call_deferred()
-
-	columna.add_child(_texto("Contrarreloj: elige pista", 22, Color(0.6, 0.75, 0.9)))
-	var pistas: Array[String] = []
-	for paisaje in Datos.PAISAJES:
-		pistas.append(paisaje.nombre)
-	columna.add_child(_opciones(pistas, Datos.paisaje, [], func(i: int): Datos.paisaje = i))
 
 	var final := HBoxContainer.new()
 	final.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -64,8 +59,7 @@ func _ready() -> void:
 	var jugar := _boton("Contrarreloj", Vector2(320, 56))
 	jugar.name = "Jugar"
 	jugar.pressed.connect(func():
-		Datos.carrera = false
-		Datos.horario = randi() % Datos.HORARIOS.size()   # siempre al azar
+		Datos.preparar_contrarreloj()
 		get_tree().change_scene_to_file(PISTA))
 	final.add_child(jugar)
 
@@ -124,13 +118,16 @@ func _opciones(textos: Array[String], elegida: int, bloqueadas: Array, al_elegir
 	return fila
 
 
-# Autos de pista arriba; todoterreno y jets abajo. Solo uno queda marcado.
-func _filas_autos(columna: VBoxContainer, textos: Array[String], elegido: int, bloqueados: Array, al_elegir: Callable) -> void:
-	var grupo := ButtonGroup.new()
-	for todoterreno in [false, true]:
+# Deportivos arriba; camionetas y jets abajo. "elegidos" trae uno por fila.
+# Con un_grupo, solo queda marcado uno entre las dos filas (tienda).
+func _filas_autos(columna: VBoxContainer, textos: Array[String], elegidos: Array, bloqueados: Array,
+		al_elegir: Callable, un_grupo := false) -> void:
+	var comun := ButtonGroup.new()
+	for fila in 2:
+		var clase: String = ["deportivo", "todoterreno"][fila]
 		var indices: Array[int] = []
 		for i in Datos.AUTOS.size():
-			if (Datos.AUTOS[i].tipo == "todoterreno") == todoterreno:
+			if Datos.AUTOS[i].clase == clase:
 				indices.append(i)
 		var nombres: Array[String] = []
 		var apagados: Array[int] = []
@@ -138,8 +135,8 @@ func _filas_autos(columna: VBoxContainer, textos: Array[String], elegido: int, b
 			nombres.append(textos[indices[k]])
 			if indices[k] in bloqueados:
 				apagados.append(k)
-		if todoterreno:
+		if clase == "todoterreno":
 			apagados.append(nombres.size())
 			nombres.append("Jets\nPróximamente")
-		columna.add_child(_opciones(nombres, indices.find(elegido), apagados,
-			func(k: int): al_elegir.call(indices[k]), grupo))
+		columna.add_child(_opciones(nombres, indices.find(elegidos[fila]), apagados,
+			func(k: int): al_elegir.call(indices[k]), comun if un_grupo else ButtonGroup.new()))
