@@ -6,6 +6,9 @@ const Sonido := preload("res://scripts/sonido.gd")
 const LARGO := 1100.0
 const MEDIO_ANCHO := 8.0
 const GRAVEDAD := 22.0
+# Cuánto despega cada uno al salir de una rampa.
+const SALTO_MOTO := 1.3
+const SALTO_4X4 := 0.7
 const PREMIOS := [150, 100, 60, 30]
 const NOMBRES: Array[String] = ["Ráfaga", "Granizo", "Sombra"]
 
@@ -47,6 +50,8 @@ class Vehiculo extends CharacterBody3D:
 	var fuerte := false      # el rival que en esta carrera sí puede ganarte
 	var nombre := ""
 	var ruedas: Array = []
+	var hundido := 0.0       # suspensión
+	var rebote := 0.0
 
 
 var moto := true
@@ -65,6 +70,8 @@ var _hora := 0
 var _polvo: CPUParticles3D
 var _huellas: MultiMeshInstance3D
 var _lineas: Control
+var _piedras: Array[Vector2] = []   # (avance, lado) de las rocas en el camino
+var _lodo: Array[float] = []       # donde empieza cada charco
 var frenado := 30.0
 var recarga := 0.05
 var giro_derrape := 1.4
@@ -87,6 +94,8 @@ func _ready() -> void:
 	add_child(_huellas)
 	_crear_adornos()
 	_crear_horizonte()
+	if not moto:
+		_crear_dificultades()
 
 	var i: int = Datos.auto_de[Datos.modo_cross]
 	var ajustes := {"velocidad_maxima": 30.0, "aceleracion": 18.0, "giro": 2.2, "gasto_nitro": 0.3,
@@ -136,12 +145,6 @@ func _ready() -> void:
 			jugador.add_child(faro)
 	_crear_interfaz(letreros)
 	_lineas = Efectos.velocidad(self)
-	var ayuda := _letrero(19)
-	ayuda.text = "Shift: nitro  ·  Espacio: %s  ·  R: centrar" % ("pirueta en el aire" if moto else "freno de mano")
-	ayuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ayuda.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	ayuda.offset_top = -44
-	ayuda.offset_bottom = -10
 	for x in ([0.0] if moto else [-0.6, 0.6]):
 		var llama := _bloque(jugador, Vector3(0.3, 0.3, 1.4), Vector3(x, 0.15, 2.3), Datos.color_estela(), true)
 		llama.visible = false
@@ -164,6 +167,13 @@ func suelo(s: float) -> float:
 	else:
 		# Montaña: subidas largas, bajadas y piedras.
 		h = sin(s * 0.019 + _fase) * 5.0 + sin(s * 0.051 + _fase * 3.0) * 2.0 + sin(s * 0.23) * 0.35
+	if not moto:
+		# Lavadero (bordos seguidos) y zanjas que hay que cruzar.
+		var tramo := fposmod(s + 30.0, 95.0)
+		if tramo < 18.0:
+			h += absf(sin(tramo * PI / 3.0)) * 0.55
+		elif tramo > 60.0 and tramo < 70.0:
+			h -= 1.5 * sin(PI * (tramo - 60.0) / 10.0)
 	return (h + _obstaculo(s) * (1.0 if moto else 0.8)) * suave
 
 
@@ -295,6 +305,44 @@ func _crear_adornos() -> void:
 		_bloque(self, Vector3(MEDIO_ANCHO * 2.0 + 1.6, 1.2, 0.5), _mundo(donde, 0.0, base + 6.2), Color(1.0, 0.65, 0.1))
 
 
+# Solo 4x4: rocas que hay que esquivar y charcos de lodo que frenan.
+func _crear_dificultades() -> void:
+	var s := 90.0
+	var rocas: Array[Transform3D] = []
+	while s < LARGO - 60.0:
+		var x := randf_range(-MEDIO_ANCHO + 1.5, MEDIO_ANCHO - 1.5)
+		_piedras.append(Vector2(s, x))
+		rocas.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(1.9, 1.2, 1.7)), _mundo(s, x, suelo(s) + 0.45)))
+		s += randf_range(32.0, 60.0)
+	_sembrar(cono(5, 0.45), rocas, Color(0.34, 0.3, 0.28))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	s = 140.0
+	while s < LARGO - 80.0:
+		_lodo.append(s)
+		var k := 0.0
+		while k < 16.0:
+			var a := _mundo(s + k, -MEDIO_ANCHO, suelo(s + k) + 0.06)
+			var b := _mundo(s + k, MEDIO_ANCHO, suelo(s + k) + 0.06)
+			var c := _mundo(s + k + 1.0, -MEDIO_ANCHO, suelo(s + k + 1.0) + 0.06)
+			var d := _mundo(s + k + 1.0, MEDIO_ANCHO, suelo(s + k + 1.0) + 0.06)
+			for v in [a, c, d, a, d, b]:
+				st.set_normal(Vector3.UP)
+				st.add_vertex(v)
+			k += 1.0
+		s += randf_range(230.0, 320.0)
+	var nodo := MeshInstance3D.new()
+	nodo.mesh = st.commit()
+	var agua := StandardMaterial3D.new()
+	agua.albedo_color = Color(0.2, 0.13, 0.07, 0.85)
+	agua.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	agua.roughness = 0.08
+	agua.metallic = 0.3
+	agua.cull_mode = BaseMaterial3D.CULL_DISABLED
+	nodo.material_override = agua
+	add_child(nodo)
+
+
 func _crear_vehiculo(tipo: String, color: Color, x: float, variante := 0) -> Vehiculo:
 	var v := Vehiculo.new()
 	v.collision_layer = 0
@@ -327,6 +375,9 @@ func _physics_process(delta: float) -> void:
 		var r := rivales[k]
 		# Si va muy adelante afloja un poco; si va atrás, aprieta.
 		var meta := sin(tiempo * 0.6 + k * 2.0) * 4.0
+		for piedra in _piedras:
+			if piedra.x > r.s and piedra.x - r.s < 22.0 and absf(piedra.y - meta) < 2.5:
+				meta = piedra.y + (-3.0 if piedra.y > 0.0 else 3.0)
 		var quiere := r.rapidez < r.velocidad_maxima * clampf(1.0 - (r.s - jugador.s) * 0.0015, 0.99 if r.fuerte else 0.94, 1.04)
 		_mover(r, delta, quiere, false, clampf(meta - r.x, -1.0, 1.0), false, false, false)
 
@@ -346,8 +397,12 @@ func _physics_process(delta: float) -> void:
 	for r in rivales:
 		if (r.llegada > 0.0 and (jugador.llegada == 0.0 or r.llegada < jugador.llegada)) or (r.llegada == 0.0 and jugador.llegada == 0.0 and r.s > jugador.s):
 			lugar += 1
-	_info.text = "%d km/h\nLugar %d/4\nMeta: %d m\nPiruetas: %d\nNitro: %d%%" % [
-		roundi(jugador.rapidez * 3.6), lugar, maxi(0, int(LARGO - jugador.s)), puntos, roundi(jugador.nitro * 100.0)]
+	_marcador.titulo = "%d.°" % lugar
+	_marcador.subtitulo = "Motocross" if moto else "Montaña 4x4"
+	_marcador.filas = [["Meta", "%d m" % maxi(0, int(LARGO - jugador.s))], ["Tiempo", "%.1f s" % maxf(tiempo, 0.0)],
+		["Puntos", str(puntos)], ["Recorrido", jugador.s / LARGO, Color(1.0, 0.65, 0.1)]]
+	_marcador.grande = "%d km/h" % roundi(jugador.rapidez * 3.6)
+	_marcador.barras = [["Nitro", jugador.nitro, Color(1.0, 0.35, 0.3) if jugador.agotado else Color(0.3, 0.75, 1.0)]]
 	if jugador.llegada > 0.0 and not terminado:
 		_terminar("%d.° lugar" % lugar, "Puntos de saltos: %d" % puntos, PREMIOS[lugar - 1] + puntos / 40, lugar)
 
@@ -388,6 +443,16 @@ func _mover(v: Vehiculo, delta: float, gas: bool, freno: bool, lado: float, piru
 		v.x = clampf(v.x, -(MEDIO_ANCHO - 1.0), MEDIO_ANCHO - 1.0)
 		v.rapidez *= 1.0 - 0.8 * delta   # la orilla frena
 
+	if not v.en_aire:
+		for charco in _lodo:
+			if v.s > charco and v.s < charco + 16.0:
+				v.rapidez = move_toward(v.rapidez, tope * 0.7, 30.0 * delta) if v.rapidez > tope * 0.7 else v.rapidez
+		for piedra in _piedras:
+			if absf(v.s - piedra.x) < 1.2 and absf(v.x - piedra.y) < 1.7 and v.rapidez > 9.0:
+				v.rapidez *= 0.55
+				if es_jugador:
+					_avisar("¡Roca!", 0.6)
+
 	var antes := suelo(v.s)
 	v.s += v.rapidez * delta
 	var piso := suelo(v.s)
@@ -396,6 +461,10 @@ func _mover(v: Vehiculo, delta: float, gas: bool, freno: bool, lado: float, piru
 	if altura > piso + 0.06:
 		# En el aire.
 		if not v.en_aire:
+			# La moto sale volando; la camioneta pesa y se queda más abajo.
+			if v.vy > 0.0:
+				vy = v.vy * (SALTO_MOTO if moto else SALTO_4X4) - GRAVEDAD * delta
+				altura = v.altura + vy * delta
 			v.en_aire = true
 			v.tiempo_aire = 0.0
 			v.vuelta = 0.0
@@ -427,15 +496,26 @@ func _mover(v: Vehiculo, delta: float, gas: bool, freno: bool, lado: float, piru
 	v.basis = Basis(Vector3.UP, rumbo) * Basis(Vector3.RIGHT, v.cabeceo)
 	if moto:
 		v.basis = v.basis * Basis(Vector3.BACK, -lado * 0.35)
+	elif not v.en_aire:
+		v.basis = v.basis * Basis(Vector3.BACK, sin(v.s * 0.55 + v.x) * 0.07 * clampf(v.rapidez / 15.0, 0.0, 1.0))
 	if v.caido > 0.0:
 		v.basis = v.basis * Basis(Vector3.BACK, 1.2)
 	v.velocity = Vector3(0, 0, -v.rapidez)
+	# La carrocería rebota sobre las ruedas al caer; con nitro la moto levanta el morro.
+	v.rebote += (-v.hundido * 150.0 - v.rebote * 10.0) * delta
+	v.hundido = clampf(v.hundido + v.rebote * delta, -0.28, 0.16)
+	var chasis := v.get_node("Modelo/Chasis") as Node3D
+	chasis.position.y = v.hundido
+	if moto:
+		var modelo := v.get_node("Modelo") as Node3D
+		modelo.rotation.x = lerp_angle(modelo.rotation.x, 0.22 if v.turbo and not v.en_aire else 0.0, 1.0 - exp(-6.0 * delta))
 	for rueda in v.ruedas:
 		rueda.rotate_x(-v.rapidez * 1.8 * delta)
 
 
 func _aterrizar(v: Vehiculo, angulo: float, es_jugador: bool) -> void:
 	v.en_aire = false
+	v.rebote = -minf(-v.vy * 0.22, 2.6)
 	var desvio := absf(wrapf(v.cabeceo - angulo, -PI, PI))
 	if moto and desvio > 1.0:
 		v.caido = 1.3
