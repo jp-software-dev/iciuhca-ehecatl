@@ -2,7 +2,22 @@
 
 Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. *Iciuhca Ehécatl* significa "viento veloz" en náhuatl.
 
-> **Versión 1.0 de escritorio terminada.** Probada en PC con Forward+ y Compatibilidad. Falta exportar y probar en un Android real.
+> **Versión 1.0 de escritorio terminada.** Probada en PC con Forward+ y Compatibilidad. La versión web está publicada; falta probar en un teléfono real y generar la app de Android.
+
+**[Jugar en el navegador](https://iciuhca-ehecatl.vercel.app)** (en el celular, en horizontal).
+
+## Progreso
+Toca una imagen para ver el video completo.
+
+| 1. Primera versión | 2. Más modos |
+|---|---|
+| [![Primera versión](docs/progreso/1-primera-version.gif)](docs/progreso/1-primera-version.mp4) | [![Más modos](docs/progreso/2-mas-modos.gif)](docs/progreso/2-mas-modos.mp4) |
+| Carreras, tienda y los primeros paisajes. | Jets, helicópteros, motocross, 4x4 y dos jugadores. |
+
+| 3. Diseño y sonido | 4. Versión 1.0 |
+|---|---|
+| [![Diseño y sonido](docs/progreso/3-diseno-y-sonido.gif)](docs/progreso/3-diseno-y-sonido.mp4) | [![Versión 1.0](docs/progreso/4-version-1.gif)](docs/progreso/4-version-1.mp4) |
+| Cielo, clima, modelos detallados y audio. | Menú nuevo, texturas, pinos, palmeras y montañas con relieve. |
 
 ## Qué tiene
 - **Carrera:** 5 rivales y copas de 10 niveles que no se acaban. Cada nivel sortea paisaje y clase de vehículo: todos corren con deportivos o con camionetas.
@@ -53,6 +68,7 @@ escenas/      menú, pista, tienda, aire, montaña, dos jugadores y arena de pru
 scripts/      código del juego
 modelos/      vehículos en .glb
 musica/       música del juego
+docs/         videos del progreso
 herramientas/ scripts de Blender y de música
 PLAN.md       estado y pendientes
 CREDITOS.md   origen de los recursos
