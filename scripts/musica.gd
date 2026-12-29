@@ -20,6 +20,7 @@ func _ready() -> void:
 	_reproductor = AudioStreamPlayer.new()
 	_reproductor.bus = "Musica"
 	add_child(_reproductor)
+	_reproductor.finished.connect(_reproductor.play)
 
 
 func _process(_delta: float) -> void:

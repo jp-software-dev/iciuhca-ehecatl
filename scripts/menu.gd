@@ -58,6 +58,7 @@ func _ready() -> void:
 
 	# Nombre del juego arriba y al centro; en medio se ve tu vehículo.
 	var cabecera := VBoxContainer.new()
+	cabecera.mouse_filter = MOUSE_FILTER_IGNORE
 	cabecera.add_theme_constant_override("separation", 4)
 	add_child(cabecera)
 	cabecera.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
@@ -83,6 +84,7 @@ func _ready() -> void:
 	var columna := VBoxContainer.new()
 	columna.add_theme_constant_override("separation", 10)
 	columna.alignment = BoxContainer.ALIGNMENT_END
+	columna.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(columna)
 	columna.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	columna.offset_bottom = -18
