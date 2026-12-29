@@ -23,7 +23,7 @@ func _ready() -> void:
 	abrir.custom_minimum_size = Vector2(48, 44)
 	abrir.tooltip_text = "Pausa (Esc)"
 	var caja := StyleBoxFlat.new()
-	caja.bg_color = Color(0.03, 0.05, 0.11, 0.45)
+	caja.bg_color = Color(0.03, 0.05, 0.11, 0.25)
 	caja.set_corner_radius_all(12)
 	for estado in ["normal", "hover", "pressed"]:
 		abrir.add_theme_stylebox_override(estado, caja)

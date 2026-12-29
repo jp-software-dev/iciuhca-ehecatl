@@ -14,7 +14,8 @@ func _ready() -> void:
 	theme = _tema()
 	_fondo(self)
 	for i in Datos.AUTOS.size():
-		if not Datos.AUTOS[i].clase in Datos.AEREAS:
+		# Solo los que ya tienes.
+		if not Datos.AUTOS[i].clase in Datos.AEREAS and Datos.AUTOS[i].id in Datos.comprados:
 			_opciones.append(i)
 	_puestos = [maxi(_opciones.find(Datos.puesto), 0), maxi(_opciones.find(Datos.puesto), 0) + 1]
 	var columna := VBoxContainer.new()
@@ -22,7 +23,7 @@ func _ready() -> void:
 	columna.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(columna)
 	columna.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	columna.add_child(_texto("ELIJAN SU VEHÍCULO", 36, NARANJA))
+	columna.add_child(_texto("Elijan su vehículo", 36, NARANJA))
 	var fila := _fila(columna)
 	fila.add_theme_constant_override("separation", 28)
 	for j in 2:
@@ -31,14 +32,20 @@ func _ready() -> void:
 		fila.add_child(caja)
 		_cajas.append(caja)
 		_mostrar_jugador(j)
+	var hueco := Control.new()
+	hueco.custom_minimum_size.y = 46
+	columna.add_child(hueco)
 	var empezar := _boton("EMPEZAR  (Enter)", Vector2(420, 72))
 	empezar.name = "Empezar"
 	_pintar(empezar, Color(0.93, 0.45, 0.04))
 	empezar.pressed.connect(_empezar)
 	columna.add_child(empezar)
-	var volver := _boton("‹  Menú", Vector2(200, 46))
+	# Regresar, arriba a la izquierda.
+	var volver := _boton("‹  Menú", Vector2(160, 50))
+	volver.name = "Volver"
 	volver.pressed.connect(func(): get_tree().change_scene_to_file("res://escenas/menu.tscn"))
-	columna.add_child(volver)
+	add_child(volver)
+	volver.position = Vector2(18, 14)
 	empezar.grab_focus.call_deferred()
 
 
@@ -49,7 +56,7 @@ func _mostrar_jugador(j: int) -> void:
 		hijo.queue_free()
 	_puestos[j] = posmod(_puestos[j], _opciones.size())
 	var i := _opciones[_puestos[j]]
-	caja.add_child(_texto("Jugador %d  ·  %s" % [j + 1, "teclas A y D" if j == 0 else "flechas ← →"], 18, CELESTE))
+	caja.add_child(_texto("Jugador %d" % (j + 1), 24, Color.WHITE))
 	caja.add_child(_vista(i, Vector2i(460, 260), 0.7))
 	_giratorio = null
 	var fila := _fila(caja)

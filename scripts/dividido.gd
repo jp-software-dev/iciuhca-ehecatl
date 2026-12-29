@@ -144,10 +144,11 @@ func _crear_letreros() -> void:
 	_pausa.boton_al_centro = true
 	_pausa.reiniciar_texto = "Reiniciar carrera"
 	add_child(_pausa)
-	_pausa.boton("Cambiar vehículos", func():
+	var cambiar: Button = _pausa.boton("Cambiar vehículos", func():
 		elegidos = []
 		get_tree().paused = false
 		get_tree().reload_current_scene())
+	_pausa.columna.move_child(cambiar, 2)   # después de continuar y reiniciar
 
 
 func _letrero(tamano: int) -> Label:
