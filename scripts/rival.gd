@@ -53,6 +53,12 @@ func avanzar(delta: float, otros: Array) -> void:
 	_colocar()
 
 
+# Se hace a un lado cuando el jugador lo alcanza.
+func apartar(direccion: float, delta: float) -> void:
+	carril = clampf(carril + direccion * 8.0 * delta, -5.2, 5.2)
+	_carril_meta = carril
+
+
 func _colocar() -> void:
 	var direccion: Vector2 = trazado.tangente(s)
 	var p: Vector2 = trazado.punto(s) + direccion.orthogonal() * carril

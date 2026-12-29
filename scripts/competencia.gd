@@ -62,6 +62,9 @@ func _crear_rival(tipo: String, color: Color) -> AnimatableBody3D:
 	rival.trazado = _trazado
 	rival.circuito = _circuito
 	rival.sync_to_physics = false
+	# Sin choque sólido: el jugador nunca se atora detrás de un rival.
+	rival.collision_layer = 0
+	rival.collision_mask = 0
 	var pintura := StandardMaterial3D.new()
 	pintura.albedo_color = color
 	for parte in _auto.get_children():
@@ -101,6 +104,7 @@ func _physics_process(delta: float) -> void:
 		var otros := todos.duplicate()
 		otros.remove_at(i + 1)
 		rival.avanzar(delta, otros)
+		_rozar(rival, lado, delta)
 		if rival.terminado == 0.0 and rival.s >= meta:
 			rival.terminado = tiempo
 		if rival.terminado > 0.0 or rival.s > _s_jugador:
@@ -112,6 +116,18 @@ func _physics_process(delta: float) -> void:
 
 	if not acabada and _s_jugador >= meta:
 		_terminar()
+
+
+# Empujón suave: los dos se separan de lado y el jugador no pierde velocidad.
+func _rozar(rival: Node3D, lado: float, delta: float) -> void:
+	var adelante := wrapf(rival.s - _s_jugador, -_trazado.largo / 2.0, _trazado.largo / 2.0)
+	var separacion: float = rival.carril - lado
+	if absf(adelante) > 4.2 or absf(separacion) > 2.4 or absf(_auto.position.y - rival.position.y) > 1.0:
+		return
+	var direccion := 1.0 if separacion >= 0.0 else -1.0
+	rival.apartar(direccion, delta)
+	var normal: Vector2 = _trazado.tangente(_s_jugador).orthogonal() * -direccion
+	_auto.move_and_collide(Vector3(normal.x, 0, normal.y) * 4.0 * delta)
 
 
 func _terminar() -> void:
