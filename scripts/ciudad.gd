@@ -1,7 +1,7 @@
 @tool
 extends Node3D
 
-# Circuito cerrado y su paisaje (aunque se llame "ciudad", arma los cinco).
+# Circuito cerrado y su paisaje (aunque se llame "ciudad", los arma todos).
 # Todo se genera por código (recurso propio). Los trazados están en datos.gd.
 const Datos := preload("res://scripts/datos.gd")
 const Trazado := preload("res://scripts/trazado.gd")
@@ -37,6 +37,11 @@ func _ready() -> void:
 		"sonora": _crear_desierto()
 		"oaxaca": _crear_costa()
 		"bosque": _crear_bosque()
+		"montana": _crear_montana()
+		"selva": _crear_selva()
+		"canon": _crear_canon()
+		"volcan": _crear_volcan()
+		"autodromo": _crear_autodromo()
 
 
 # Puntos del centro de la calle, en orden. La usará también el cronómetro.
@@ -477,15 +482,25 @@ func _crear_costa() -> void:
 	var azul: Array[Color] = [Color(0.05, 0.45, 0.7)]
 	_crear_cajas(mar, azul)
 
+	_palmas(_lugares(14.0, 0.6, 4.0, 42).filter(func(p): return p.x < 90.0))
+	_rocas(_lugares(19.0, 0.35, 4.0, 43).filter(func(p): return p.x < 90.0), Color(0.55, 0.5, 0.45))
+	_montana(Vector2(-280, -100), 250, 60, Color(0.2, 0.42, 0.25), false)
+
+
+func _crear_bosque() -> void:
+	_arboles(_lugares(8.0, 0.75, 4.0, 51), Color(0.12, 0.4, 0.16), false)
+	_rocas(_lugares(23.0, 0.35, 4.0, 52), Color(0.45, 0.44, 0.4))
+	_montana(Vector2(100, -310), 300, 75, Color(0.14, 0.3, 0.22), false)
+
+
+func _palmas(lugares: Array) -> void:
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 41
 	var troncos: Array[Transform3D] = []
 	var color_tronco: Array[Color] = []
 	var hojas: Array[Transform3D] = []
 	var color_hoja: Array[Color] = []
-	for p in _lugares(14.0, 0.6, 4.0, 42):
-		if p.x > 90.0:
-			continue
+	for p: Vector2 in lugares:
 		var alto := azar.randf_range(5.0, 8.0)
 		troncos.append(_pieza(Vector3(p.x, alto / 2.0, p.y), Vector3(0.8, alto, 0.8)))
 		color_tronco.append(Color(0.55, 0.38, 0.2))
@@ -495,11 +510,73 @@ func _crear_costa() -> void:
 			color_hoja.append(Color(0.14, 0.55, 0.25))
 	_crear_cajas(troncos, color_tronco, false, _cono(6, 0.3))
 	_crear_cajas(hojas, color_hoja)
-	_rocas(_lugares(19.0, 0.35, 4.0, 43).filter(func(p): return p.x < 90.0), Color(0.55, 0.5, 0.45))
-	_montana(Vector2(-280, -100), 250, 60, Color(0.2, 0.42, 0.25), false)
 
 
-func _crear_bosque() -> void:
-	_arboles(_lugares(8.0, 0.75, 4.0, 51), Color(0.12, 0.4, 0.16), false)
-	_rocas(_lugares(23.0, 0.35, 4.0, 52), Color(0.45, 0.44, 0.4))
-	_montana(Vector2(100, -310), 300, 75, Color(0.14, 0.3, 0.22), false)
+func _crear_montana() -> void:
+	_arboles(_lugares(12.0, 0.45, 4.0, 61), Color(0.14, 0.34, 0.2), false)
+	_rocas(_lugares(9.0, 0.45, 4.0, 62), Color(0.5, 0.48, 0.45))
+	for x in [-280, -110, 90, 260]:
+		_montana(Vector2(x, -290), 230, 90 + absi(x) % 70, Color(0.34, 0.33, 0.36), true)
+
+
+func _crear_selva() -> void:
+	_arboles(_lugares(10.0, 0.7, 4.0, 71), Color(0.07, 0.36, 0.14), false)
+	_palmas(_lugares(13.0, 0.55, 4.0, 72))
+	_rocas(_lugares(21.0, 0.4, 4.0, 73), Color(0.36, 0.42, 0.3))
+	_montana(Vector2(-90, -300), 280, 70, Color(0.08, 0.24, 0.12), false)
+
+
+# Paredes de roca roja en capas.
+func _crear_canon() -> void:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 81
+	var cajas: Array[Transform3D] = []
+	var colores: Array[Color] = []
+	for p in _lugares(13.0, 0.6, 9.0, 82):
+		var y := 0.0
+		var ancho := azar.randf_range(7.0, 11.0)
+		for capa in azar.randi_range(2, 4):
+			var alto := azar.randf_range(2.0, 4.0)
+			cajas.append(_pieza(Vector3(p.x, y + alto / 2.0, p.y), Vector3(ancho, alto, ancho)))
+			colores.append(Color(0.72, 0.34, 0.18) if capa % 2 == 0 else Color(0.85, 0.52, 0.28))
+			y += alto
+			ancho *= 0.8
+	_crear_cajas(cajas, colores)
+	_rocas(_lugares(12.0, 0.3, 4.0, 83), Color(0.6, 0.3, 0.18))
+
+
+func _crear_volcan() -> void:
+	_rocas(_lugares(8.0, 0.55, 4.0, 91), Color(0.24, 0.2, 0.2))
+	# Charcos de lava que brillan.
+	var lava: Array[Transform3D] = []
+	var color_lava: Array[Color] = []
+	for p in _lugares(22.0, 0.6, 7.0, 92):
+		lava.append(_pieza(Vector3(p.x, 0.03, p.y), Vector3(7.0, 0.05, 7.0)))
+		color_lava.append(Color(1.0, 0.38, 0.03))
+	_crear_cajas(lava, color_lava, true, _cono(9, 0.45))
+	_montana(Vector2(60, -300), 300, 120, Color(0.17, 0.13, 0.13), false)
+	var crater: Array[Transform3D] = [_pieza(Vector3(60, 112, -300), Vector3(50, 6, 50))]
+	var rojo: Array[Color] = [Color(1.0, 0.3, 0.02)]
+	_crear_cajas(crater, rojo, true, _cono(9, 0.4))
+
+
+# Gradas con público y torres de luz.
+func _crear_autodromo() -> void:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 101
+	var cajas: Array[Transform3D] = []
+	var colores: Array[Color] = []
+	for p in _lugares(17.0, 0.5, 9.0, 102):
+		for fila in 3:
+			var z := p.y + fila * 1.6
+			cajas.append(_pieza(Vector3(p.x, 0.6 + fila * 0.6, z), Vector3(11.0, 1.2 + fila * 1.2, 1.6)))
+			colores.append(Color(0.6, 0.62, 0.66))
+			for lugar in 8:
+				cajas.append(_pieza(Vector3(p.x - 4.6 + lugar * 1.3, 1.7 + fila * 1.2, z), Vector3(0.6, 0.9, 0.6)))
+				colores.append(COLORES_FACHADA[azar.randi() % COLORES_FACHADA.size()])
+	for p in _lugares(34.0, 0.7, 4.0, 103):
+		cajas.append(_pieza(Vector3(p.x, 6.0, p.y), Vector3(0.4, 12.0, 0.4)))
+		colores.append(Color(0.3, 0.3, 0.32))
+		cajas.append(_pieza(Vector3(p.x, 12.3, p.y), Vector3(2.4, 0.8, 0.8)))
+		colores.append(Color(1.0, 0.95, 0.75))
+	_crear_cajas(cajas, colores)

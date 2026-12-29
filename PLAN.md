@@ -8,9 +8,8 @@ horarios al azar, autos de calle, pista y todoterreno, nitro, rampas y atajos.
 
 ## Sigue (un paso a la vez)
 1. Probar en Android (falta instalar plantillas y SDK).
-2. Auto tipo fórmula (diseño propio, sin marcas reales).
 3. Terracería para camionetas 4x4 y más terrenos (montaña con relieve).
-4. Motos, incluido un minijuego de pistas de saltos.
+4. Minijuego de saltos con motos (las motos ya corren en carrera).
 5. Pantalla dividida (solo PC).
 6. Modo aéreo: jets (carrera hasta una base y combate contra otros jets) y helicópteros.
 

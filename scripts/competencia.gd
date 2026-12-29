@@ -50,10 +50,10 @@ func preparar(pista: Node3D) -> void:
 	_s_jugador = _anterior - _trazado.largo if _anterior > _trazado.largo / 2.0 else _anterior
 
 	# Dificultad: sube poco a poco y se queda en el máximo desde el nivel 56.
-	var base := minf(23.0 + Datos.nivel_actual * 0.2, 33.0)
+	var base := minf(27.0 + Datos.nivel_actual * 0.2, 35.0)
 	var clase: String = Datos.AUTOS[Datos.auto].clase
-	if clase == "todoterreno":
-		base *= 0.92   # las camionetas corren un poco menos
+	# Cada clase corre distinto.
+	base *= {"deportivo": 1.0, "todoterreno": 0.92, "formula": 1.12, "moto": 1.03}[clase]
 	for i in PARRILLA.size():
 		var rival := _crear_rival(Datos.AUTOS[Datos.auto].tipo, COLORES[i])   # mismo tipo que el tuyo
 		# El primero es el más hábil; todos mejoran al subir de nivel.
