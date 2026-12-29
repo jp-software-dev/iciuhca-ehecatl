@@ -65,13 +65,18 @@ func _dibujar() -> void:
 	centro.size_flags_vertical = SIZE_EXPAND_FILL
 	var escaparate := VBoxContainer.new()
 	escaparate.alignment = BoxContainer.ALIGNMENT_CENTER
-	escaparate.add_child(_vista(_viendo, Vector2i(500, 340), angulo))
+	escaparate.add_theme_constant_override("separation", 4)
+	escaparate.add_child(_vista(_viendo, Vector2i(480, 270), angulo))
 	escaparate.add_child(_texto(Datos.AUTOS[_viendo].nombre, 30, Color.WHITE))
-	escaparate.add_child(_texto(Datos.AUTOS[_viendo].detalle, 17, CELESTE))
+	var puesto: bool = Datos.auto_de[clase_tienda] == _viendo
+	var tuyo: bool = Datos.AUTOS[_viendo].id in Datos.comprados
+	escaparate.add_child(_texto("✓ EQUIPADO" if puesto else ("Tuyo" if tuyo else "Sin desbloquear"), 15,
+		Color(0.45, 1.0, 0.55) if puesto else CELESTE))
+	_barras(escaparate)
 	centro.add_child(escaparate)
 
 	var tarjeta := PanelContainer.new()
-	var estilo := _caja_estilo(Color(0.03, 0.05, 0.11, 0.75))
+	var estilo := _caja_estilo(Color(1, 1, 1, 0.04))
 	estilo.set_content_margin_all(14)
 	tarjeta.add_theme_stylebox_override("panel", estilo)
 	tarjeta.custom_minimum_size = Vector2(580, 0)
@@ -137,7 +142,9 @@ func _dibujar() -> void:
 		var auto := Datos.AUTOS[i]
 		if auto.clase != clase_tienda:
 			continue
-		var estado := "Tuyo" if auto.id in Datos.comprados else "%d monedas" % auto.precio
+		var estado := "%d monedas" % auto.precio
+		if auto.id in Datos.comprados:
+			estado = "✓ Equipado" if Datos.auto_de[clase_tienda] == i else "Tuyo"
 		var boton := _opcion("%s\n%s" % [auto.nombre, estado], Vector2(184, 58), i == _viendo, grupo_auto)
 		boton.add_theme_font_size_override("font_size", 16)
 		boton.pressed.connect(func():
@@ -148,6 +155,37 @@ func _dibujar() -> void:
 		fila.add_child(boton)
 		if i == _viendo:
 			_mostrar.call_deferred(recorrido, boton)
+
+
+# Comparación rápida: cuánto da cada cosa frente a lo mejor del juego.
+func _barras(padre: VBoxContainer) -> void:
+	var datos := [["Velocidad", "velocidad_maxima", 30.0, 52.0]]
+	if Datos.AUTOS[_viendo].clase in Datos.AEREAS:
+		datos = [["Velocidad", "velocidad_maxima", 60.0, 100.0], ["Blindaje", "vida", 100.0, 240.0], ["Fuego", "cadencia", 5.0, 9.0]]
+	else:
+		datos.append_array([["Aceleración", "aceleracion", 18.0, 40.0], ["Agarre", "agarre", 8.0, 18.0]])
+	for dato in datos:
+		var fila := _fila(padre)
+		var nombre := _texto(dato[0], 14, CELESTE)
+		nombre.custom_minimum_size.x = 100
+		nombre.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		fila.add_child(nombre)
+		var barra := ProgressBar.new()
+		barra.show_percentage = false
+		barra.max_value = dato[3]
+		barra.value = _valor(dato[1], dato[2])
+		barra.custom_minimum_size = Vector2(230, 8)
+		barra.size_flags_vertical = SIZE_SHRINK_CENTER
+		barra.add_theme_stylebox_override("background", _linea(Color(1, 1, 1, 0.1)))
+		barra.add_theme_stylebox_override("fill", _linea(NARANJA))
+		fila.add_child(barra)
+
+
+func _linea(color: Color) -> StyleBoxFlat:
+	var caja := StyleBoxFlat.new()
+	caja.bg_color = color
+	caja.set_corner_radius_all(4)
+	return caja
 
 
 # Lo que ofrece el vehículo y un botón para probarlo.

@@ -9,6 +9,7 @@ const Trofeo := preload("res://scripts/trofeo.gd")
 const Efectos := preload("res://scripts/efectos.gd")
 const Ambiente := preload("res://scripts/ambiente.gd")
 const Pausa := preload("res://scripts/pausa.gd")
+const Victoria := preload("res://scripts/victoria.gd")
 
 var _pausa: CanvasLayer
 var _llamas: Array[MeshInstance3D] = []
@@ -123,11 +124,16 @@ func _mostrar_resultado(lugar: int, premio: int, copa: String) -> void:
 	_columna.add_child(orden)
 	var seguir := "Siguiente nivel" if lugar <= 3 else "Reintentar"
 	var boton: Button = _pausa.boton(seguir, func():
-		Datos.preparar_carrera()
+		if Datos.modo_motos:
+			Datos.preparar_motos()
+		else:
+			Datos.preparar_carrera()
 		get_tree().paused = false
 		get_tree().reload_current_scene())
 	_pausa.boton("Menú principal", _pausa.salir_al_menu)
 	_pausa.fondo.visible = true
+	if lugar <= 3:
+		_pausa.fondo.add_child(Victoria.new("¡GANASTE!" if lugar == 1 else "¡PODIO!"))
 	boton.grab_focus.call_deferred()
 
 

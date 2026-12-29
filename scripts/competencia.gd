@@ -53,6 +53,9 @@ func preparar(pista: Node3D) -> void:
 
 	# Los rivales se miden contra tu vehículo con sus mejoras.
 	var tuya := Datos.valor(Datos.auto, "velocidad_maxima", 30.0)
+	# Si mejoras tu vehículo, los rivales también mejoran el suyo.
+	var mejorado := Datos.avance_mejoras(Datos.auto)
+	var empuje := 14.0 * Datos.valor(Datos.auto, "aceleracion", 18.0) / 18.0
 	var factores := Datos.factores_rivales(PARRILLA.size(), clampf(Datos.nivel_actual / 40.0, 0.0, 1.0))
 	for i in PARRILLA.size():
 		var rival := _crear_rival(Datos.AUTOS[Datos.auto].tipo, COLORES[i])   # mismo tipo que el tuyo
@@ -60,6 +63,8 @@ func preparar(pista: Node3D) -> void:
 		rival.fuerte = factores[i][1]
 		rival.habilidad = 1.0 if rival.fuerte else clampf(randf_range(0.2, 0.7) + Datos.nivel_actual * 0.008, 0.0, 0.9)
 		rival.velocidad_maxima = tuya * factores[i][0]
+		rival.aceleracion = empuje
+		rival.mejorado = mejorado
 		# Cada quien se anima distinto a usar el atajo.
 		rival.probabilidad_atajo = 0.25 if rival.fuerte else randf_range(0.03, 0.15)
 		# No todos se animan a usar el nitro.
@@ -138,7 +143,10 @@ func _physics_process(delta: float) -> void:
 			lugar += 1
 
 	var vuelta := clampi(int(_s_jugador / _trazado.largo) + 1, 1, vueltas)
-	detalle = "Vuelta %d/%d  ·  Nivel %d  ·  Copa %d" % [vuelta, vueltas, Datos.nivel_actual + 1, Datos.copa_de(Datos.nivel_actual)]
+	if Datos.modo_motos:
+		detalle = "Vuelta %d/%d  ·  Motos, nivel %d" % [vuelta, vueltas, Datos.nivel_actual + 1]
+	else:
+		detalle = "Vuelta %d/%d  ·  Nivel %d  ·  Copa %d" % [vuelta, vueltas, Datos.nivel_actual + 1, Datos.copa_de(Datos.nivel_actual)]
 
 	if _huellas:
 		for auto: Node3D in [_auto] + rivales:
@@ -187,7 +195,10 @@ func _terminar() -> void:
 		Datos.trofeos[lugar - 1] += 1
 	# Para avanzar hay que quedar entre los 3 primeros.
 	var copa := ""
-	if lugar <= 3 and Datos.nivel_actual == Datos.nivel:
+	if Datos.modo_motos:
+		if lugar <= 3:
+			Datos.nivel_motopista += 1
+	elif lugar <= 3 and Datos.nivel_actual == Datos.nivel:
 		copa = Datos.avanzar_nivel(lugar)
 	Datos.guardar_progreso()
 	termino.emit(lugar, premio, copa)

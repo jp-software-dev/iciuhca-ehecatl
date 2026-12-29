@@ -107,9 +107,9 @@ func _ready() -> void:
 	_tarjeta(tarjetas, "Jets", "JETS", "Nivel %d" % (Datos.nivel_aire + 1), Datos.auto_de.jet, _ir_aire.bind("jet"))
 	_tarjeta(tarjetas, "Helicopteros", "HELICÓPTEROS", "Nivel %d" % (Datos.nivel_heli + 1), Datos.auto_de.helicoptero,
 		_ir_aire.bind("helicoptero"))
-	_tarjeta(tarjetas, "Motocross", "MOTOCROSS", "Nivel %d" % (Datos.nivel_moto + 1), Datos.auto_de.moto, _ir_cross.bind("moto"))
 	_tarjeta(tarjetas, "Montana", "MONTAÑA 4x4", "Nivel %d" % (Datos.nivel_4x4 + 1), Datos.auto_de.todoterreno,
 		_ir_cross.bind("todoterreno"))
+	_tarjeta(tarjetas, "Motos", "MOTOS", "Montaña y pista", Datos.auto_de.moto, _ir_motos)
 	# Pantalla dividida: solo con teclado, en computadora.
 	if not (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")):
 		_tarjeta(tarjetas, "Dividido", "2 JUGADORES", "Pantalla dividida", Datos.auto_de.formula, func():
@@ -125,6 +125,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if is_instance_valid(_giratorio):
 		_giratorio.rotate_y(0.7 * delta)
+
+
+func _ir_motos() -> void:
+	add_child(load("res://scripts/motos.gd").new())
 
 
 func _ir_tienda(seccion: String) -> void:
@@ -168,19 +172,32 @@ func _progreso() -> void:
 	var lista := VBoxContainer.new()
 	lista.add_theme_constant_override("separation", 7)
 	panel.add_child(lista)
-	var copas: int = Datos.copas[0] + Datos.copas[1] + Datos.copas[2]
-	for dato in [["moneda", Color.WHITE, "Monedas", Datos.monedas], ["trofeo", Color(1.0, 0.8, 0.2), "Oro", Datos.trofeos[0]],
-			["trofeo", Color(0.8, 0.84, 0.9), "Plata", Datos.trofeos[1]], ["trofeo", Color(0.8, 0.52, 0.3), "Bronce", Datos.trofeos[2]],
-			["copa", NARANJA, "Copas", copas]]:
-		var fila := HBoxContainer.new()
-		fila.add_theme_constant_override("separation", 9)
-		lista.add_child(fila)
-		fila.add_child(Icono.new(dato[0], dato[1], 20.0))
-		var nombre := _texto(dato[2], 15, CELESTE)
-		nombre.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		nombre.size_flags_horizontal = SIZE_EXPAND_FILL
-		fila.add_child(nombre)
-		fila.add_child(_texto(str(dato[3]), 17, Color.WHITE))
+	_renglon(lista, "moneda", Color.WHITE, "Monedas", Datos.monedas)
+	_apartado(lista, "PREMIOS")
+	# Cada medalla junta los trofeos de carrera y las copas.
+	for medalla in [["Oro", Color(1.0, 0.8, 0.2)], ["Plata", Color(0.8, 0.84, 0.9)], ["Bronce", Color(0.8, 0.52, 0.3)]]:
+		var k := ["Oro", "Plata", "Bronce"].find(medalla[0])
+		_renglon(lista, "trofeo", medalla[1], medalla[0], Datos.trofeos[k] + Datos.copas[k])
+	_apartado(lista, "NIVEL")
+	_renglon(lista, "copa", NARANJA, "Carrera", Datos.nivel + 1)
+
+
+func _apartado(lista: VBoxContainer, titulo: String) -> void:
+	var texto := _texto(titulo, 12, NARANJA)
+	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	lista.add_child(texto)
+
+
+func _renglon(lista: VBoxContainer, icono: String, color: Color, titulo: String, valor: int) -> void:
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 9)
+	lista.add_child(fila)
+	fila.add_child(Icono.new(icono, color, 20.0))
+	var nombre := _texto(titulo, 15, CELESTE)
+	nombre.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	nombre.size_flags_horizontal = SIZE_EXPAND_FILL
+	fila.add_child(nombre)
+	fila.add_child(_texto(str(valor), 17, Color.WHITE))
 
 
 # Tarjeta de un modo: su vehículo en miniatura, el nombre y el nivel.
@@ -189,8 +206,6 @@ func _tarjeta(padre: Node, nombre: String, titulo: String, detalle: String, vehi
 	boton.name = nombre
 	for estado in [["normal", 0.66], ["hover", 0.88], ["pressed", 0.95]]:
 		var caja := _caja_estilo(Color(0.05, 0.08, 0.17, estado[1]))
-		caja.border_width_bottom = 4
-		caja.border_color = NARANJA
 		boton.add_theme_stylebox_override(estado[0], caja)
 	boton.pressed.connect(accion)
 	padre.add_child(boton)
@@ -335,12 +350,27 @@ func _vista(i: int, tamano: Vector2i, angulo: float) -> SubViewportContainer:
 	camara.rotation_degrees.x = -21
 	camara.fov = 45
 	mundo.add_child(camara)
-	var sol := DirectionalLight3D.new()
-	sol.rotation_degrees = Vector3(-45, 35, 0)
-	mundo.add_child(sol)
+	# Luz principal, de relleno y de contorno.
+	for luz in [[Vector3(-45, 35, 0), Color(1.0, 0.96, 0.9), 1.1], [Vector3(-20, -60, 0), Color(0.6, 0.75, 1.0), 0.5],
+			[Vector3(-25, 180, 0), Color(1.0, 0.7, 0.4), 0.9]]:
+		var sol := DirectionalLight3D.new()
+		sol.rotation_degrees = luz[0]
+		sol.light_color = luz[1]
+		sol.light_energy = luz[2]
+		mundo.add_child(sol)
+	var cielo := ProceduralSkyMaterial.new()
+	cielo.sky_top_color = Color(0.25, 0.35, 0.6)
+	cielo.sky_horizon_color = Color(0.95, 0.95, 1.0)
+	cielo.ground_horizon_color = Color(0.35, 0.3, 0.3)
+	cielo.ground_bottom_color = Color(0.05, 0.05, 0.08)
 	var ambiente := WorldEnvironment.new()
 	ambiente.environment = Environment.new()
+	ambiente.environment.sky = Sky.new()
+	ambiente.environment.sky.sky_material = cielo
 	ambiente.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	ambiente.environment.ambient_light_color = Color(0.6, 0.65, 0.8)
+	ambiente.environment.ambient_light_energy = 0.7
+	ambiente.environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	ambiente.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	mundo.add_child(ambiente)
 	return caja

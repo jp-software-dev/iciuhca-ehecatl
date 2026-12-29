@@ -10,6 +10,7 @@ const Ambiente := preload("res://scripts/ambiente.gd")
 const Materiales := preload("res://scripts/materiales.gd")
 const Marcador := preload("res://scripts/marcador.gd")
 const Pausa := preload("res://scripts/pausa.gd")
+const Victoria := preload("res://scripts/victoria.gd")
 const MENU := "res://escenas/menu.tscn"
 
 var terminado := false
@@ -129,7 +130,7 @@ func _pulsa(teclas: Array, accion: String) -> bool:
 
 
 # Pantalla final: paga las monedas y ofrece repetir.
-func _terminar(titulo: String, detalle: String, premio: int, lugar := 0, siguiente := "Otra vez") -> void:
+func _terminar(titulo: String, detalle: String, premio: int, lugar := 0, siguiente := "Otra vez", ganado := false) -> void:
 	if terminado:
 		return
 	terminado = true
@@ -149,6 +150,9 @@ func _terminar(titulo: String, detalle: String, premio: int, lugar := 0, siguien
 	var columna := VBoxContainer.new()
 	columna.add_theme_constant_override("separation", 14)
 	centro.add_child(columna)
+	if ganado:
+		fondo.add_child(Victoria.new())
+		columna.add_theme_constant_override("separation", 10)
 	if lugar >= 1 and lugar <= 3:
 		columna.add_child(Trofeo.new(lugar))
 	var texto := Label.new()
