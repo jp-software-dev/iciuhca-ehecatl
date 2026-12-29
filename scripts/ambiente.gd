@@ -44,6 +44,10 @@ void sky() {
 	vec2 e = floor(vec2(atan(d.x, d.z), d.y) * 160.0);
 	float azar = fract(sin(dot(e, vec2(12.9898, 78.233))) * 43758.5453);
 	c += vec3(step(0.996, azar)) * noche * smoothstep(0.05, 0.3, d.y);
+	// Nubes altas y delgadas, alargadas por el viento.
+	float cirro = texture(ruido, d.xz / (h + 0.08) * vec2(0.05, 0.2) + vec2(0.37)).r;
+	cirro = smoothstep(0.52, 0.8, cirro) * smoothstep(0.03, 0.3, d.y) * 0.45 * (1.0 - gris);
+	c = mix(c, mix(vec3(1.0), horizonte, 0.45) * mix(1.0, 0.2, noche), cirro);
 	// Nubes: la diferencia hacia el sol les da volumen.
 	vec2 p = d.xz / (h + 0.18) * 0.22;
 	float n = texture(ruido, p).r * 0.72 + texture(ruido, p * 3.1).r * 0.28;
@@ -51,6 +55,7 @@ void sky() {
 	float hacia = texture(ruido, p + LIGHT0_DIRECTION.xz * 0.03).r * 0.72 + texture(ruido, p * 3.1).r * 0.28;
 	float luz = clamp(0.75 + (n - hacia) * 4.0, 0.35, 1.25);
 	vec3 nube = mix(vec3(0.92), horizonte, 0.35) * luz * (1.0 - gris * 0.45) * mix(1.0, 0.16, noche);
+	nube *= 1.0 - 0.28 * smoothstep(1.0 - nubes + 0.2, 1.0 - nubes + 0.55, n);   // panza en sombra
 	c = mix(c, nube, tapa);
 	c = mix(c, vec3(dot(c, vec3(0.33))) * 0.85, gris * 0.6);
 	if (d.y < 0.0) {
@@ -127,7 +132,10 @@ static func aplicar(entorno: WorldEnvironment, sol: DirectionalLight3D, hora: in
 	sol.light_energy = h.energia * (1.0 - c.gris * 0.55)
 	sol.shadow_enabled = true
 	sol.shadow_blur = 1.5
-	sol.directional_shadow_max_distance = 90.0
+	sol.directional_shadow_max_distance = 140.0
+	sol.directional_shadow_blend_splits = true
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		sol.light_angular_distance = 0.7   # la orilla se suaviza con la distancia
 
 
 # Lluvia o nieve que acompaña a la cámara.
