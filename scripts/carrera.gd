@@ -6,6 +6,7 @@ const Competencia := preload("res://scripts/competencia.gd")
 const Animacion := preload("res://scripts/animacion.gd")
 const Modelos := preload("res://scripts/modelos.gd")
 const Trofeo := preload("res://scripts/trofeo.gd")
+const Efectos := preload("res://scripts/efectos.gd")
 const Ambiente := preload("res://scripts/ambiente.gd")
 const MENU := "res://escenas/menu.tscn"
 
@@ -14,6 +15,7 @@ var _continuar: Button
 var _columna: VBoxContainer
 var _terminada := false
 var _llamas: Array[MeshInstance3D] = []
+var _lineas: Control
 
 
 func _ready() -> void:
@@ -21,6 +23,10 @@ func _ready() -> void:
 	_poner_horario()
 	_crear_llamas()
 	_crear_pausa()
+	var capa := CanvasLayer.new()
+	add_child(capa)
+	_lineas = Efectos.new()
+	capa.add_child(_lineas)
 	if Datos.carrera:
 		var competencia := Competencia.new()
 		add_child(competencia)
@@ -63,6 +69,7 @@ func _process(delta: float) -> void:
 		llama.visible = $Auto.usando_nitro
 		llama.scale.z = randf_range(0.7, 1.3)
 	var vista := 90.0 if $Auto.usando_nitro else 75.0
+	_lineas.fuerza = move_toward(_lineas.fuerza, 1.0 if $Auto.usando_nitro else 0.0, delta * 4.0)
 	$Camara.fov = lerpf($Camara.fov, vista, 1.0 - exp(-6.0 * delta))
 
 

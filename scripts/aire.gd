@@ -3,6 +3,7 @@ extends "res://scripts/modo.gd"
 # Modo aéreo (jets y helicópteros): tu escuadrón de cinco avanza hasta la base
 # enemiga destruyendo cazas y artillería. Metralleta o misiles.
 const Sonido := preload("res://scripts/sonido_aire.gd")
+const Efectos := preload("res://scripts/efectos.gd")
 const Mira := preload("res://scripts/mira.gd")
 const VIDA_BASE := 120
 const NUCLEO := Vector3(0, 48, 0)   # punto débil: la esfera roja de la antena
@@ -38,6 +39,10 @@ var _nucleo_nodo: MeshInstance3D
 var _agotado := false
 var _lugar := "montana"
 var _noche := false
+var _salpica: CPUParticles3D
+var _cintas: Array[CPUParticles3D] = []
+var _rombos: Array[MeshInstance3D] = []
+var _lineas: Control
 var con_misiles := false
 var base := Vector3.ZERO
 var tiempo := -3.0
@@ -92,6 +97,9 @@ func _ready() -> void:
 
 	_crear_interfaz({"tactil_acelerar": "SUBIR", "tactil_frenar": "BAJAR", "tactil_drift": "FUEGO",
 		"tactil_reiniciar": "ARMA"})
+	_crear_efectos()
+	_lineas = Efectos.new()
+	_capa.add_child(_lineas)
 	_cuadro = Mira.new()
 	_capa.add_child(_cuadro)
 	_mira = _letrero(34)
@@ -191,6 +199,56 @@ func _crear_manzanas(azar: RandomNumberGenerator) -> void:
 		lista.assign(bloques[k])
 		_sembrar(BoxMesh.new(), lista, tonos[k])
 	_sembrar(BoxMesh.new(), ventanas, Color(1.0, 0.83, 0.42) if _noche else Color(0.16, 0.24, 0.34))
+
+
+# Estelas, fuego del turbo y el polvo o agua que se levanta al volar bajo.
+func _crear_efectos() -> void:
+	var color: Color = LUGARES[_lugar][0].lightened(0.3)
+	if _lugar == "oaxaca":
+		color = Color(0.85, 0.94, 1.0)
+	_salpica = Efectos.nube(Color(color, 0.45), 0.6, 70, 1.0, 9.0, Vector3(0, -5, 0))
+	_salpica.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_salpica.emission_sphere_radius = 4.0
+	_salpica.spread = 85.0
+	add_child(_salpica)
+	if heli:
+		return
+	for lado in [-2.5, 2.5]:
+		var cinta := Efectos.nube(Color(1, 1, 1, 0.25), 0.11, 140, 0.45, 0.0)
+		cinta.position = Vector3(lado, 0.0, 0.9)
+		jugador.add_child(cinta)
+		_cintas.append(cinta)
+	# Diamantes de choque: rombos de fuego detrás de la tobera.
+	var fuego := Efectos.nube(Color.WHITE, 0.1, 1, 1.0, 0.0).mesh.material.duplicate() as StandardMaterial3D
+	fuego.albedo_color = Color(0.55, 0.75, 1.0)
+	fuego.emission_enabled = true
+	fuego.emission = Color(0.4, 0.65, 1.0)
+	fuego.emission_energy_multiplier = 3.0
+	for k in 4:
+		var rombo := MeshInstance3D.new()
+		var forma := SphereMesh.new()
+		forma.radius = 0.28 - k * 0.05
+		forma.height = 0.8 - k * 0.1
+		forma.radial_segments = 4
+		forma.rings = 1
+		rombo.mesh = forma
+		rombo.material_override = fuego
+		rombo.position = Vector3(0, 0, 2.9 + k * 0.7)
+		rombo.rotation.x = PI / 2.0
+		rombo.visible = false
+		jugador.add_child(rombo)
+		_rombos.append(rombo)
+
+
+func _efectos(delta: float, turbo: bool) -> void:
+	_salpica.position = Vector3(jugador.position.x, 0.6, jugador.position.z)
+	_salpica.emitting = jugador.position.y < 22.0
+	for cinta in _cintas:
+		cinta.emitting = turbo or absf(jugador.inclinacion) > 0.15
+	for rombo in _rombos:
+		rombo.visible = turbo
+		rombo.scale = Vector3.ONE * randf_range(0.85, 1.15)
+	_lineas.fuerza = move_toward(_lineas.fuerza, 1.0 if turbo else 0.0, delta * 4.0)
 
 
 func _crear_base() -> void:
@@ -295,6 +353,7 @@ func _volar(delta: float) -> void:
 		_avisar("MISILES" if con_misiles else "METRALLETA", 0.8)
 	_cambio_antes = cambia
 
+	_efectos(delta, turbo)
 	_sonido.motor(jugador.rapidez / _datos_nave.velocidad_maxima)
 	if misiles < int(_datos_nave.misiles):
 		_recarga_misil -= delta

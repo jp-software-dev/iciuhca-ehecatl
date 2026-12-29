@@ -11,6 +11,7 @@ const NOMBRES: Array[String] = ["Ráfaga", "Granizo", "Sombra"]
 
 
 # Cuerpo sin choques; así el sonido del motor funciona igual que en la pista.
+const Efectos := preload("res://scripts/efectos.gd")
 # [pista, campo, árboles] de cada paisaje.
 const SUELOS := {
 	"bosque": [Color(0.5, 0.33, 0.18), Color(0.3, 0.52, 0.22), Color(0.11, 0.36, 0.17)],
@@ -55,6 +56,9 @@ var aceleracion := 18.0
 var manejo := 2.2
 var gasto_nitro := 0.3
 var _lugar := "bosque"
+var _hora := 0
+var _polvo: CPUParticles3D
+var _lineas: Control
 var frenado := 30.0
 var recarga := 0.05
 var giro_derrape := 1.4
@@ -66,11 +70,15 @@ func _ready() -> void:
 	_fase = randf() * TAU
 	_salto = randf_range(55.0, 80.0)
 	_lugar = ["bosque", "sonora", "nevado", "montana"].pick_random()
-	var hora := randi() % Datos.HORARIOS.size()
+	_hora = randi() % Datos.HORARIOS.size()
 	var clima := Datos.clima_para(_lugar)
-	_crear_mundo(hora, clima, 450.0)
+	_crear_mundo(_hora, clima, 450.0, 0.7)
 	_crear_terreno()
+	var color: Color = SUELOS[_lugar][0]
+	_polvo = Efectos.nube(Color(color.lightened(0.25), 0.35), 0.2, 40, 0.7, 4.0, Vector3(0, -3, 0))
+	add_child(_polvo)
 	_crear_adornos()
+	_crear_horizonte()
 
 	var i: int = Datos.auto_de[Datos.modo_cross]
 	var ajustes := {"velocidad_maxima": 30.0, "aceleracion": 18.0, "giro": 2.2, "gasto_nitro": 0.3,
@@ -102,7 +110,20 @@ func _ready() -> void:
 		rivales.append(rival)
 
 	var letreros := {"tactil_drift": "PIRUETA" if moto else "FRENO\nMANO"}
+	if Datos.HORARIOS[_hora].noche:
+		for lado in [-0.5, 0.5]:
+			var faro := SpotLight3D.new()
+			faro.position = Vector3(lado, 0.8, -1.6)
+			faro.rotation_degrees = Vector3(-10, 0, 0)
+			faro.light_color = Color(1.0, 0.95, 0.8)
+			faro.light_energy = 12.0
+			faro.spot_attenuation = 0.5
+			faro.spot_range = 45.0
+			faro.spot_angle = 34.0
+			jugador.add_child(faro)
 	_crear_interfaz(letreros)
+	_lineas = Efectos.new()
+	_capa.add_child(_lineas)
 	var ayuda := _letrero(19)
 	ayuda.text = "Shift: nitro  ·  Espacio: %s  ·  R: centrar" % ("pirueta en el aire" if moto else "freno de mano")
 	ayuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -182,6 +203,27 @@ func _crear_terreno() -> void:
 	add_child(nodo)
 
 
+# Cordillera a los lados y al final, para que haya horizonte.
+func _crear_horizonte() -> void:
+	var azar := RandomNumberGenerator.new()
+	azar.randomize()
+	var roca: Color = Color(0.68, 0.36, 0.22) if _lugar == "sonora" else SUELOS[_lugar][2]
+	var nevada := _lugar in ["nevado", "montana"]
+	for i in 26:
+		var alto := azar.randf_range(50.0, 120.0)
+		var s := LARGO * float(i) / 20.0
+		var x := azar.randf_range(190.0, 300.0) * (1.0 if i % 2 == 0 else -1.0)
+		if i >= 20:   # detrás de la meta
+			s = LARGO + azar.randf_range(350.0, 500.0)
+			x = (i - 22.5) * 110.0
+		var monte := MeshInstance3D.new()
+		monte.mesh = Materiales.montana(i % 3, roca, nevada)
+		monte.scale = Vector3(alto * 2.2, alto, alto * 2.2)
+		monte.position = _mundo(s, x, suelo(minf(s, LARGO)) + alto / 2.0 - 8.0)
+		monte.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(monte)
+
+
 func _crear_adornos() -> void:
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 5 if moto else 9
@@ -256,6 +298,9 @@ func _physics_process(delta: float) -> void:
 
 	_seguir(delta)
 	var turbo := jugador.turbo and not terminado
+	_lineas.fuerza = move_toward(_lineas.fuerza, 1.0 if turbo else 0.0, delta * 4.0)
+	_polvo.position = jugador.position - jugador.global_basis.z * -1.4
+	_polvo.emitting = not jugador.en_aire and jugador.rapidez > 8.0
 	for llama in _llamas:
 		llama.visible = turbo
 		llama.scale.z = randf_range(0.7, 1.3)

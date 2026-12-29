@@ -13,3 +13,7 @@ Estructura: escenas en `escenas/`, código en `scripts/`.
 | Paisajes, rivales y campeonato (ciudad.gd, rival.gd, competencia.gd, trazado.gd) | Propio, generado por código |
 | Carrocerías (modelos.gd) | Propio, generado por código |
 | Tienda (tienda.gd) | Propio, interfaz generada por código |
+| Cielo, nubes, horas y clima (ambiente.gd) | Propio, shader y partículas generados por código |
+| Texturas, agua y montañas (materiales.gd) | Propio, generado con ruido por código |
+| Partículas y líneas de velocidad (efectos.gd) | Propio, generado por código |
+| Sonidos del modo aéreo y mira (sonido_aire.gd, mira.gd) | Propio, sintetizados y dibujados por código |

@@ -19,3 +19,11 @@ Se publicará más adelante. Lo terrestre y lo aéreo son modos separados.
 
 ## Por definir
 - Qué significa "realista": manejo, gráficos o ambos (el estilo actual es low poly).
+
+## Diseño visual
+Hecho: cielo con nubes, cuatro horas y clima, texturas, asfalto mojado, mar con olas,
+montañas con relieve, vehículos redondeados con barniz, partículas y estelas.
+Aproximado porque el renderizador Compatibility (el de Android) no lo trae: desenfoque
+de movimiento (líneas de velocidad), reflejos del asfalto mojado (solo del cielo),
+luz volumétrica (niebla y resplandor) y cáusticas (brillos pintados en el agua).
+Pendiente: modelos hechos en Blender y medir rendimiento en un Android real.
