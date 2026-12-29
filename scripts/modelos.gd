@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Vehículos low poly hechos por código (recurso propio). El frente es -Z.
+# Vehículos de curvas suaves hechos por código (recurso propio). El frente es -Z.
 # tipo: "calle", "pista", "todoterreno", "formula" o "moto". Misma caja de colisión.
 # Quedan así: Modelo/Chasis (carrocería) y Modelo/Rueda... (para animarlas).
 
@@ -19,9 +19,14 @@ static func armar(auto: Node3D, tipo: String, pintura: Material, variante := 0) 
 	c.name = "Chasis"
 	modelo.add_child(c)
 
-	var vidrio := _color(Color(0.1, 0.15, 0.25))
-	var negro := _color(Color(0.05, 0.05, 0.05))
-	var blanco := _color(Color(0.92, 0.92, 0.92))
+	# Pintura con barniz, vidrio que refleja, goma mate y rines de metal.
+	if pintura is StandardMaterial3D:
+		_acabado(pintura, 0.45, 0.22)
+		pintura.clearcoat_enabled = true
+		pintura.clearcoat_roughness = 0.08
+	var vidrio := _acabado(_color(Color(0.08, 0.13, 0.22)), 0.8, 0.06)
+	var negro := _acabado(_color(Color(0.05, 0.05, 0.05)), 0.0, 0.75)
+	var blanco := _acabado(_color(Color(0.9, 0.9, 0.92)), 0.6, 0.3)
 	var luz := _color(Color(1.0, 0.95, 0.7), true)
 	var freno := _color(Color(0.9, 0.05, 0.05), true)
 	match tipo:
@@ -115,14 +120,36 @@ static func armar(auto: Node3D, tipo: String, pintura: Material, variante := 0) 
 			c.add_child(rotor)
 			_caja(rotor, "Aspa", Vector3(6.4, 0.06, 0.3), Vector3.ZERO, negro)
 			_caja(rotor, "Aspa2", Vector3(0.3, 0.06, 6.4), Vector3.ZERO, negro)
+			var estela := _color(Color(0.7, 0.75, 0.8, 0.16), true)
+			estela.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			var disco := CylinderMesh.new()
+			disco.top_radius = 3.25
+			disco.bottom_radius = 3.25
+			disco.height = 0.02
+			disco.radial_segments = 32
+			disco.rings = 0
+			_pieza(rotor, "Disco", disco, Transform3D(), estela)
 		_:
 			_caja(c, "Carroceria", Vector3(2.0, 0.6, 4.0), Vector3.ZERO, pintura)
 			_caja(c, "Cabina", Vector3(1.7, 0.6, 1.8), Vector3(0, 0.6, 0.4), vidrio)
 			_caja(c, "Techo", Vector3(1.75, 0.1, 1.5), Vector3(0, 0.93, 0.45), pintura)
 			_luces(c, 0.65, 0.05, -2.01, 2.01, luz, freno)
 			_ruedas(modelo, 0.45, 0.4, 1.05, -0.05, negro, blanco)
+	# Espejos y escapes en los coches.
+	if tipo in ["calle", "pista", "todoterreno", "camion"]:
+		var alto: float = {"calle": 0.45, "pista": 0.3, "todoterreno": 0.85, "camion": 1.45}[tipo]
+		for x in [-1.15, 1.15]:
+			_caja(c, "Espejo", Vector3(0.28, 0.18, 0.2), Vector3(x, alto, -0.55), pintura)
+		for x in [-0.55, 0.55]:
+			_caja(c, "Tubo", Vector3(0.22, 0.16, 0.3), Vector3(x, -0.12, 2.05), blanco)
 	if variante > 0:
 		_detalles(c, tipo, variante)
+
+
+static func _acabado(m: StandardMaterial3D, metal: float, rugoso: float) -> StandardMaterial3D:
+	m.metallic = metal
+	m.roughness = rugoso
+	return m
 
 
 static func _detalles(c: Node3D, tipo: String, variante: int) -> void:
@@ -161,23 +188,67 @@ static func _color(color: Color, brilla := false) -> StandardMaterial3D:
 
 
 static func _caja(padre: Node3D, nombre: String, tamano: Vector3, lugar: Vector3, material: Material) -> void:
-	var caja := BoxMesh.new()
-	caja.size = tamano
-	_pieza(padre, nombre, caja, Transform3D(Basis(), lugar), material)
+	# Cuánto se cierra arriba y al frente según la pieza.
+	var arriba: float = {"Cabina": 0.3, "Carroceria": 0.07, "Parabrisas": 0.15}.get(nombre, 0.0)
+	var frente: float = {"Nariz": 0.7, "Carroceria": 0.12, "Carenado": 0.35, "Fuselaje": 0.2}.get(nombre, 0.0)
+	_pieza(padre, nombre, _redonda(tamano, arriba, frente), Transform3D(Basis(), lugar), material)
+
+
+static var _mallas := {}
+
+
+# Caja con orillas redondeadas, que puede cerrarse hacia arriba o hacia el frente.
+static func _redonda(tamano: Vector3, arriba := 0.0, frente := 0.0) -> ArrayMesh:
+	var clave := "%s_%s_%s" % [tamano, arriba, frente]
+	if _mallas.has(clave):
+		return _mallas[clave]
+	var medio := tamano / 2.0
+	var radio := minf(minf(medio.x, minf(medio.y, medio.z)) * 0.8, 0.3)
+	var dentro := medio - Vector3.ONE * radio
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for eje in 3:
+		for signo in [-1.0, 1.0]:
+			var u := (eje + 1) % 3
+			var v := (eje + 2) % 3
+			# Pocos cortes: tres en las orillas curvas y uno en lo plano.
+			var cortes_u := [-medio[u], -dentro[u] - radio * 0.6, -dentro[u], 0.0, dentro[u], dentro[u] + radio * 0.6, medio[u]]
+			var cortes_v := [-medio[v], -dentro[v] - radio * 0.6, -dentro[v], 0.0, dentro[v], dentro[v] + radio * 0.6, medio[v]]
+			for i in cortes_u.size() - 1:
+				for k in cortes_v.size() - 1:
+					var esquinas: Array = []
+					for par in [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]]:
+						var p := Vector3.ZERO
+						p[eje] = signo * medio[eje]
+						p[u] = cortes_u[par[0]]
+						p[v] = cortes_v[par[1]]
+						var centro := p.clamp(-dentro, dentro)
+						var normal := (p - centro).normalized()
+						var q := centro + normal * radio
+						var alto := clampf(q.y / tamano.y + 0.5, 0.0, 1.0)
+						var adelante := clampf(-q.z / tamano.z * 2.0, 0.0, 1.0)
+						q.x *= (1.0 - arriba * alto) * (1.0 - frente * adelante * adelante)
+						q.z *= 1.0 - arriba * alto
+						q.y -= frente * adelante * adelante * maxf(q.y, 0.0)
+						esquinas.append([q, normal])
+					var orden := [0, 1, 2, 0, 2, 3] if signo < 0.0 else [0, 2, 1, 0, 3, 2]
+					for n in orden:
+						st.set_normal(esquinas[n][1])
+						st.add_vertex(esquinas[n][0])
+	_mallas[clave] = st.commit()
+	return _mallas[clave]
 
 
 static func _caja_girada(padre: Node3D, tamano: Vector3, lugar: Vector3, giro: float, material: Material) -> void:
-	var caja := BoxMesh.new()
-	caja.size = tamano
-	_pieza(padre, "Ala", caja, Transform3D(Basis(Vector3.UP, giro), lugar), material)
+	_pieza(padre, "Ala", _redonda(tamano), Transform3D(Basis(Vector3.UP, giro), lugar), material)
 
 
 static func _esfera(padre: Node3D, radio: float, lugar: Vector3, material: Material) -> void:
 	var bola := SphereMesh.new()
 	bola.radius = radio
 	bola.height = radio * 2.0
-	bola.radial_segments = 10
-	bola.rings = 5
+	bola.radial_segments = 20
+	bola.rings = 10
 	_pieza(padre, "Casco", bola, Transform3D(Basis(), lugar), material)
 
 
@@ -199,7 +270,7 @@ static func _rueda_malla(radio: float, ancho: float) -> CylinderMesh:
 	rueda.top_radius = radio
 	rueda.bottom_radius = radio
 	rueda.height = ancho
-	rueda.radial_segments = 12
+	rueda.radial_segments = 24
 	rueda.rings = 0
 	return rueda
 
@@ -211,8 +282,18 @@ static func _poner_rueda(padre: Node3D, malla: Mesh, lugar: Vector3, radio: floa
 	rueda.position = lugar
 	padre.add_child(rueda, true)
 	_pieza(rueda, "Llanta", malla, Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3.ZERO), goma)
-	_caja(rueda, "Rin", Vector3(ancho + 0.04, radio * 1.1, radio * 0.22), Vector3.ZERO, rin)
-	_caja(rueda, "Rin2", Vector3(ancho + 0.04, radio * 0.22, radio * 1.1), Vector3.ZERO, rin)
+	var aro := CylinderMesh.new()
+	aro.top_radius = radio * 0.62
+	aro.bottom_radius = radio * 0.62
+	aro.height = ancho + 0.02
+	aro.radial_segments = 20
+	aro.rings = 0
+	_pieza(rueda, "Aro", aro, Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3.ZERO), rin)
+	# Rayos oscuros sobre el rin para que se note el giro.
+	var sombra := _acabado(_color(Color(0.12, 0.12, 0.14)), 0.5, 0.4)
+	for k in 3:
+		_pieza(rueda, "Rayo", _redonda(Vector3(ancho + 0.05, radio * 1.1, radio * 0.14)),
+			Transform3D(Basis(Vector3.RIGHT, k * PI / 3.0), Vector3.ZERO), sombra)
 
 
 static func _pieza(padre: Node3D, nombre: String, malla: Mesh, donde: Transform3D, material: Material) -> void:
