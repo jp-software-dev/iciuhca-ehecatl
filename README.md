@@ -2,7 +2,7 @@
 
 Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. *Iciuhca Ehécatl* significa "viento veloz" en náhuatl.
 
-> En desarrollo. Probado en PC; la prueba en Android está pendiente.
+> **Versión 1.0 de escritorio terminada.** Probada en PC con Forward+ y Compatibilidad. Falta exportar y probar en un Android real.
 
 ## Qué tiene
 - **Carrera:** 5 rivales y copas de 10 niveles que no se acaban. Cada nivel sortea paisaje y clase de vehículo: todos corren con deportivos o con camionetas.
@@ -10,23 +10,28 @@ Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. 
 - **Contrarreloj:** prueba cualquier vehículo desde la tienda.
 - **10 paisajes:** Ciudad, Nieve, Desierto, Costa, Bosque, Montaña, Selva, Cañón, Volcán y Autódromo, con día, atardecer o noche al azar.
 - **Tienda y garaje:** 60 vehículos (10 por clase), mejoras, pinturas y estelas de nitro.
-- **Aire:** escuadrón de cinco jets o helicópteros contra cazas, artillería y una base; metralleta y misiles.
+- **Aire:** escuadrón de cinco jets o helicópteros contra cazas, artillería y una base; metralleta y misiles. A veces cae algún compañero.
 - **Motos:** montaña (motocross) o carreras en asfalto, cada una con sus niveles.
 - **Montaña 4x4 y motocross:** niveles con paisaje al azar, relieve, saltos y piruetas; se sube quedando entre los dos primeros.
 - **Dos jugadores:** pantalla dividida en PC (WASD contra flechas); cada quien elige su vehículo de tierra.
 - **Pausa en todos los modos:** continuar, reiniciar, configuración y menú principal.
 - **Premios:** tu nombre en las listas, trofeos por carrera y monedas.
 - **En pista:** derrape, nitro y atajos.
+- **Imagen:** cielo con nubes, clima, agua con oleaje, relieve texturizado, pinos y palmeras, y vehículos modelados en Blender.
+- **Sonido:** música y efectos propios, con ajustes de volumen.
 
 ## Tecnologías
 | Uso | Tecnología |
 |---|---|
 | Motor | Godot 4.8 (versión estándar) |
 | Lenguaje | GDScript |
-| Música | Propia, compuesta por código (`herramientas/musica/componer.py`) |
+| Sombreadores | Godot Shader Language (cielo, agua, terreno, fachadas) |
+| Modelos 3D | Blender 5.3 con script de Python que exporta `.glb` |
+| Música | Propia, compuesta con Python (`herramientas/musica/componer.py`) |
 | Renderizador | Forward+ en computadora, Compatibilidad en celular y web |
 | Física | Jolt Physics |
-| Gráficos y sonido | Generados por código |
+| Texturas y efectos de sonido | Generados por código |
+| Guardado | `ConfigFile` local |
 
 ## Cómo jugar
 1. Instala [Godot 4.8](https://godotengine.org/download).
@@ -44,10 +49,13 @@ Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. 
 
 ## Estructura
 ```
-escenas/   menú, pista, tienda y arena de pruebas
-scripts/   código del juego
-PLAN.md    lo que sigue
-CREDITOS.md  origen de los recursos
+escenas/      menú, pista, tienda, aire, montaña, dos jugadores y arena de pruebas
+scripts/      código del juego
+modelos/      vehículos en .glb
+musica/       música del juego
+herramientas/ scripts de Blender y de música
+PLAN.md       estado y pendientes
+CREDITOS.md   origen de los recursos
 ```
 
 ## Flujo de trabajo
