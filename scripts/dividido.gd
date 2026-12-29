@@ -7,10 +7,12 @@ const Modelos := preload("res://scripts/modelos.gd")
 const Animacion := preload("res://scripts/animacion.gd")
 const Trazado := preload("res://scripts/trazado.gd")
 const Camara := preload("res://scripts/camara.gd")
+const Sonido := preload("res://scripts/sonido.gd")
 const MENU := "res://escenas/menu.tscn"
 const VUELTAS := 3
 
 var autos: Array[CharacterBody3D] = []
+var _llamas: Array[MeshInstance3D] = []   # fuego del nitro del jugador 2
 var _trazado: RefCounted
 var _avance := [0.0, 0.0]     # metros recorridos desde la salida
 var _anterior := [0.0, 0.0]
@@ -63,6 +65,25 @@ func _ready() -> void:
 	pintura.albedo_color = Color(0.1, 0.45, 0.95) if Datos.color_de(Datos.auto).b < 0.6 else Color(0.95, 0.6, 0.05)
 	Modelos.armar(dos, Datos.AUTOS[Datos.auto].tipo, pintura, Datos.variante(Datos.auto))
 	dos.add_child(Animacion.new())
+	# El jugador 2 lleva su motor, sus llamas y sus faros, igual que el 1.
+	dos.add_child(Sonido.new())
+	var fuego := StandardMaterial3D.new()
+	fuego.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fuego.albedo_color = Datos.color_estela()
+	var caja := BoxMesh.new()
+	caja.size = Vector3(0.3, 0.3, 1.2)
+	for x in [-0.55, 0.55]:
+		var llama := MeshInstance3D.new()
+		llama.mesh = caja
+		llama.material_override = fuego
+		llama.position = Vector3(x, 0.0, 2.6)
+		llama.visible = false
+		dos.add_child(llama)
+		_llamas.append(llama)
+	if Datos.HORARIOS[Datos.horario].noche:
+		for hijo in uno.get_children():
+			if hijo is SpotLight3D:
+				dos.add_child(hijo.duplicate())
 
 	autos = [uno, dos]
 	for i in 2:
@@ -75,6 +96,7 @@ func _ready() -> void:
 
 	var segunda := Camara.new()
 	segunda.objetivo = dos
+	segunda.near = 0.5
 	segunda.position = dos.position + Vector3(0, 3, 7)
 	mundos[1].add_child(segunda)
 	segunda.make_current()
@@ -110,6 +132,8 @@ func _letrero(tamano: int) -> Label:
 
 
 func _physics_process(delta: float) -> void:
+	for llama in _llamas:
+		llama.visible = autos[1].usando_nitro
 	tiempo += delta
 	if tiempo < 0.0:
 		_centro.text = str(ceili(-tiempo))
