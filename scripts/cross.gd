@@ -7,7 +7,7 @@ const LARGO := 1100.0
 const MEDIO_ANCHO := 8.0
 const GRAVEDAD := 22.0
 const PREMIOS := [150, 100, 60, 30]
-const NOMBRES: Array[String] = ["Ráfaga", "Trueno", "Sombra"]
+const NOMBRES: Array[String] = ["Ráfaga", "Granizo", "Sombra"]
 
 
 # Cuerpo sin choques; así el sonido del motor funciona igual que en la pista.

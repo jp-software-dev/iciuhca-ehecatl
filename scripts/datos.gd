@@ -84,7 +84,7 @@ const _AUTOS_BASE: Array[Dictionary] = [
 		"ajustes": {"velocidad_maxima": 27.0, "aceleracion": 20.0, "agarre": 11.0},
 	},
 	{
-		"id": "titan", "clase": "todoterreno", "precio": 1000, "tipo": "todoterreno", "nombre": "Titán", "detalle": "Todoterreno potente",
+		"id": "titan", "clase": "todoterreno", "precio": 1000, "tipo": "todoterreno", "nombre": "Gigante", "detalle": "Todoterreno potente",
 		"color": Color(0.9, 0.38, 0.05),
 		"ajustes": {"velocidad_maxima": 32.0, "aceleracion": 24.0, "agarre": 12.0, "giro": 2.4},
 	},
@@ -119,7 +119,7 @@ const _AUTOS_BASE: Array[Dictionary] = [
 		"ajustes": {"velocidad_maxima": 34.0, "aceleracion": 23.0, "agarre": 13.0, "giro": 2.2},
 	},
 	{
-		"id": "vibora", "clase": "moto", "precio": 1400, "tipo": "moto_pista", "nombre": "Víbora", "detalle": "Súper moto",
+		"id": "vibora", "clase": "moto", "precio": 1400, "tipo": "moto_pista", "nombre": "Cascabel", "detalle": "Súper moto",
 		"color": Color(0.85, 0.05, 0.15),
 		"ajustes": {"velocidad_maxima": 41.0, "aceleracion": 29.0, "agarre": 11.0, "giro": 2.8},
 	},
@@ -149,12 +149,12 @@ const _AUTOS_BASE: Array[Dictionary] = [
 # El resto de cada clase (hasta 10): nombre y color. Sus valores suben de
 # parejo entre el primero y un tope, y su diseño cambia (ver variante()).
 const _MAS := {
-	"deportivo": [["Brisa", "f2f2f2"], ["Ocelote", "d9a400"], ["Zafiro", "1f4fd1"], ["Carbón", "2b2b30"], ["Aurora", "e0479e"]],
-	"todoterreno": [["Coyote", "b08653"], ["Roca", "6b6f76"], ["Toro", "a3150f"], ["Jabalí", "4a3a2a"], ["Glaciar", "9fd3e8"], ["Puma", "c98a1b"], ["Coloso", "1c1c20"]],
-	"formula": [["Ráfaga Uno", "f25c05"], ["Vector", "2a9d3a"], ["Cénit", "6a2fbf"], ["Pulsar", "e8e8ee"], ["Ápice", "d11149"], ["Cometín", "ffd000"], ["Quásar", "123a8c"], ["Nova", "101014"]],
-	"moto": [["Alacrán", "c95a12"], ["Libre", "1d9bb2"], ["Sombra", "33333b"], ["Chispa", "f4e409"], ["Mantis", "4caf1f"], ["Tifón", "2455c3"], ["Fénix", "e8361b"]],
+	"deportivo": [["Llovizna", "f2f2f2"], ["Ocelote", "d9a400"], ["Turquesa", "1f4fd1"], ["Carbón", "2b2b30"], ["Amanecer", "e0479e"]],
+	"todoterreno": [["Coyote", "b08653"], ["Roca", "6b6f76"], ["Venado", "a3150f"], ["Jabalí", "4a3a2a"], ["Glaciar", "9fd3e8"], ["Tejón", "c98a1b"], ["Coloso", "1c1c20"]],
+	"formula": [["Ráfaga Uno", "f25c05"], ["Cumbre", "2a9d3a"], ["Cénit", "6a2fbf"], ["Destello", "e8e8ee"], ["Ápice", "d11149"], ["Cometín", "ffd000"], ["Penumbra", "123a8c"], ["Amatista", "101014"]],
+	"moto": [["Alacrán", "c95a12"], ["Libre", "1d9bb2"], ["Sombra", "33333b"], ["Chispa", "f4e409"], ["Mantis", "4caf1f"], ["Remolino", "2455c3"], ["Fénix", "e8361b"]],
 	"jet": [["Gavilán", "8a9a5b"], ["Aguijón", "c2a14a"], ["Vendaval", "3d6fb6"], ["Lechuza", "d8d8d8"], ["Relámpago X", "20a060"], ["Tormenta", "4b4f6b"], ["Obsidiana", "17171c"], ["Quetzal", "0f9d8a"]],
-	"helicoptero": [["Zumbador", "d4b000"], ["Moscardón", "3f5d7d"], ["Colibrí", "17a398"], ["Abejorro", "e59500"], ["Escarabajo", "5b2a86"], ["Halcón Gris", "7d8597"], ["Toro Alado", "8d0801"], ["Vigía", "22333b"]],
+	"helicoptero": [["Zumbador", "d4b000"], ["Moscardón", "3f5d7d"], ["Colibrí", "17a398"], ["Cigarra", "e59500"], ["Grillo", "5b2a86"], ["Halcón Gris", "7d8597"], ["Búho Real", "8d0801"], ["Vigía", "22333b"]],
 }
 # [primero, tope] de cada valor, por clase.
 const _RANGOS := {
@@ -219,16 +219,19 @@ const HORARIOS: Array[Dictionary] = [
 # Cada nivel de mejora suma "extra" a esa propiedad del auto.
 const MEJORAS: Array[Dictionary] = [
 	{"id": "motor", "nombre": "Motor (velocidad)", "propiedad": "velocidad_maxima", "extra": 1.5},
-	{"id": "turbo", "nombre": "Turbo (aceleración)", "propiedad": "aceleracion", "extra": 2.0},
-	{"id": "llantas", "nombre": "Llantas (agarre)", "propiedad": "agarre", "extra": 1.0},
+	{"id": "turbo", "nombre": "Turbo (aceleración)", "propiedad": "aceleracion", "extra": 2.0, "clases": TIERRA},
+	{"id": "llantas", "nombre": "Llantas (agarre)", "propiedad": "agarre", "extra": 1.0, "clases": TIERRA},
+	{"id": "frenos", "nombre": "Frenos", "propiedad": "frenado", "extra": 5.0, "clases": TIERRA},
+	{"id": "derrape", "nombre": "Control de derrape", "propiedad": "giro_derrape", "extra": 0.08, "clases": TIERRA},
+	{"id": "maniobra", "nombre": "Maniobra (giro en el aire)", "propiedad": "agarre", "extra": 0.1, "clases": AEREAS},
 	{"id": "nitro", "nombre": "Nitro (dura más)", "propiedad": "gasto_nitro", "extra": -0.04},
-	{"id": "frenos", "nombre": "Frenos", "propiedad": "frenado", "extra": 5.0},
 	{"id": "recarga", "nombre": "Recarga de nitro", "propiedad": "recarga_nitro", "extra": 0.012},
-	{"id": "derrape", "nombre": "Control de derrape", "propiedad": "giro_derrape", "extra": 0.08,
-		"clases": ["deportivo", "todoterreno", "formula", "moto"]},
-	{"id": "blindaje", "nombre": "Blindaje", "propiedad": "vida", "extra": 20.0, "clases": ["jet", "helicoptero"]},
-	{"id": "canon", "nombre": "Cañón (cadencia)", "propiedad": "cadencia", "extra": 0.8, "clases": ["jet", "helicoptero"]},
+	{"id": "blindaje", "nombre": "Blindaje (aguanta más)", "propiedad": "vida", "extra": 20.0, "clases": AEREAS},
+	{"id": "canon", "nombre": "Metralleta (cadencia)", "propiedad": "cadencia", "extra": 0.8, "clases": AEREAS},
+	{"id": "misiles", "nombre": "Misiles (+2 de carga)", "propiedad": "misiles", "extra": 2.0, "clases": AEREAS},
+	{"id": "recarga_misil", "nombre": "Recarga de misiles", "propiedad": "recarga_misil", "extra": -0.6, "clases": AEREAS},
 ]
+const TIERRA := ["deportivo", "todoterreno", "formula", "moto"]
 
 # Color del fuego del nitro.
 const ESTELAS: Array[Dictionary] = [

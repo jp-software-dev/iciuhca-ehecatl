@@ -11,7 +11,7 @@ const COLORES: Array[Color] = [
 	Color(0.1, 0.6, 0.25), Color(0.55, 0.2, 0.7), Color(0.95, 0.95, 0.95),
 	Color(0.05, 0.75, 0.8), Color(0.95, 0.4, 0.6),
 ]
-const NOMBRES: Array[String] = ["Ráfaga", "Trueno", "Sombra", "Lince", "Cobra"]
+const NOMBRES: Array[String] = ["Ráfaga", "Granizo", "Sombra", "Lince", "Nahual"]
 # Parrilla (x, z). El jugador sale al final.
 const PARRILLA: Array[Vector2] = [
 	Vector2(-3.5, 0), Vector2(3.5, 0), Vector2(-3.5, 7), Vector2(3.5, 7), Vector2(-3.5, 14),

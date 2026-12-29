@@ -68,26 +68,40 @@ func _dibujar() -> void:
 			_dibujar.call_deferred())
 		clases.add_child(pestana)
 
-	var fila := GridContainer.new()
-	fila.columns = 5
-	fila.size_flags_horizontal = SIZE_SHRINK_CENTER
-	fila.add_theme_constant_override("h_separation", 10)
-	fila.add_theme_constant_override("v_separation", 8)
-	columna.add_child(fila)
+	# Los vehículos se recorren de lado: con las flechas, la rueda o el dedo.
+	var carrusel := _fila(columna)
+	var antes := _boton("‹", Vector2(56, 62))
+	antes.name = "Anterior"
+	antes.pressed.connect(_pasar.bind(-1))
+	carrusel.add_child(antes)
+	var recorrido := ScrollContainer.new()
+	recorrido.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	recorrido.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	recorrido.custom_minimum_size = Vector2(840, 70)
+	carrusel.add_child(recorrido)
+	var despues := _boton("›", Vector2(56, 62))
+	despues.name = "Siguiente"
+	despues.pressed.connect(_pasar.bind(1))
+	carrusel.add_child(despues)
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 10)
+	recorrido.add_child(fila)
 	var grupo_auto := ButtonGroup.new()
 	for i in Datos.AUTOS.size():
 		var auto := Datos.AUTOS[i]
 		if auto.clase != clase_tienda:
 			continue
 		var precio := "" if auto.id in Datos.comprados else "  ·  %d" % auto.precio
-		var boton := _opcion("%s%s\n%s" % [auto.nombre, precio, auto.detalle], Vector2(200, 46),
+		var boton := _opcion("%s%s\n%s" % [auto.nombre, precio, auto.detalle], Vector2(200, 62),
 			i == _viendo, grupo_auto)
-		boton.add_theme_font_size_override("font_size", 14)
+		boton.add_theme_font_size_override("font_size", 16)
 		boton.pressed.connect(func():
 			_viendo = i
 			Datos.elegir_auto(i)
 			_dibujar.call_deferred())
 		fila.add_child(boton)
+		if i == _viendo:
+			_mostrar.call_deferred(recorrido, boton)
 
 	var centro := _fila(columna)
 	centro.add_theme_constant_override("separation", 30)
@@ -120,13 +134,41 @@ func _ficha(panel: VBoxContainer) -> void:
 	var elegido := Datos.AUTOS[_viendo]
 	panel.add_child(_texto(elegido.nombre, 34, Color.WHITE))
 	panel.add_child(_texto(elegido.detalle, 20, CELESTE))
-	var maxima: float = elegido.ajustes.get("velocidad_maxima", 30.0)
-	panel.add_child(_texto("Velocidad máxima: %d km/h" % roundi(maxima * 3.6), 20, Color.WHITE))
+	# Valores con las mejoras ya puestas.
+	panel.add_child(_texto("Velocidad máxima: %d km/h" % roundi(_valor("velocidad_maxima", 30.0) * 3.6), 20, Color.WHITE))
+	if elegido.clase in Datos.AEREAS:
+		panel.add_child(_texto("Blindaje: %d  ·  Metralleta: %.1f por segundo  ·  Misiles: %d" % [
+			roundi(_valor("vida", 100.0)), _valor("cadencia", 5.0), roundi(_valor("misiles", 8.0))], 18, CELESTE))
+	else:
+		panel.add_child(_texto("Aceleración: %d  ·  Agarre: %d" % [
+			roundi(_valor("aceleracion", 18.0)), roundi(_valor("agarre", 8.0))], 18, CELESTE))
 	if not elegido.clase in Datos.AEREAS:
 		var probar := _boton("Probar en pista", Vector2(260, 50))
 		probar.name = "Probar"
 		probar.pressed.connect(_probar)
 		panel.add_child(probar)
+
+
+func _valor(propiedad: String, base: float) -> float:
+	var total: float = Datos.AUTOS[_viendo].ajustes.get(propiedad, base)
+	for m in Datos.mejoras_de(_viendo):
+		if Datos.MEJORAS[m].propiedad == propiedad:
+			total += Datos.MEJORAS[m].extra * Datos.nivel_mejora(_viendo, m)
+	return total
+
+
+# Pasa al vehículo anterior o siguiente de la clase.
+func _pasar(paso: int) -> void:
+	var lista: Array = range(Datos.AUTOS.size()).filter(func(i): return Datos.AUTOS[i].clase == clase_tienda)
+	_viendo = lista[posmod(lista.find(_viendo) + paso, lista.size())]
+	Datos.elegir_auto(_viendo)
+	_dibujar.call_deferred()
+
+
+func _mostrar(recorrido: ScrollContainer, boton: Button) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(recorrido) and is_instance_valid(boton):
+		recorrido.scroll_horizontal = int(boton.position.x - (recorrido.size.x - boton.size.x) / 2.0)
 
 
 # Contrarreloj de práctica con este vehículo, en un paisaje que lo admita.
@@ -159,7 +201,7 @@ func _mejoras(panel: VBoxContainer) -> void:
 		else:
 			boton = _boton("Al máximo", Vector2(190, 34))
 			boton.disabled = true
-		boton.add_theme_font_size_override("font_size", 14)
+		boton.add_theme_font_size_override("font_size", 16)
 		boton.name = "Mejora%d" % i
 		fila.add_child(boton)
 
@@ -200,7 +242,7 @@ func _estelas(panel: VBoxContainer) -> void:
 # Botón de compra con una franja de color.
 func _muestra(texto: String, precio: int, color: Color, accion: Callable) -> Button:
 	var boton := _compra(texto, precio, Vector2(170, 80), accion)
-	boton.add_theme_font_size_override("font_size", 14)
+	boton.add_theme_font_size_override("font_size", 16)
 	var franja := ColorRect.new()
 	franja.color = color
 	franja.mouse_filter = MOUSE_FILTER_IGNORE

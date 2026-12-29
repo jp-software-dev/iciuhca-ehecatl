@@ -52,7 +52,7 @@ func _correr() -> void:
 	await _tocar("Pintura3", 10)
 	await _tocar("Seccion_estelas", 12)
 	await _tocar("Seccion_vehiculos", 4)
-	for clase in [["todoterreno", "Mamut"], ["formula", "Centella"], ["moto", "Víbora"],
+	for clase in [["todoterreno", "Mamut"], ["formula", "Centella"], ["moto", "Cascabel"],
 			["jet", "Cóndor"], ["helicoptero", "Tábano"]]:
 		await _tocar("Clase_" + clase[0], 9)
 		await _tocar_texto(clase[1], 9)

@@ -48,7 +48,7 @@ func _correr() -> void:
 	await _tocar("Seccion_vehiculos", 4)
 	await _tocar_texto("Cometa", 12)
 	await _tocar_texto("Halcón", 12)
-	for clase in [["todoterreno", "Titán"], ["formula", "Centella"], ["moto", "Cuervo"]]:
+	for clase in [["todoterreno", "Gigante"], ["formula", "Centella"], ["moto", "Cuervo"]]:
 		await _tocar("Clase_" + clase[0], 16)
 		await _tocar_texto(clase[1], 16)
 
