@@ -89,7 +89,7 @@ func _crear_asfalto() -> void:
 	for i in _centro.size():
 		var j := (i + 1) % _centro.size()
 		for punto in [izq[i], izq[j], der[i], der[i], izq[j], der[j]]:
-			st.add_vertex(Vector3(punto.x, 0.02, punto.y))
+			st.add_vertex(Vector3(punto.x, 0.04, punto.y))
 	var material := StandardMaterial3D.new()
 	material.albedo_color = _paisaje.asfalto
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -99,24 +99,75 @@ func _crear_asfalto() -> void:
 	add_child(malla)
 
 
+# Las barreras forman el contorno de la calle más el atajo, sin huecos:
+# cada pieza se recorta justo donde empieza el otro camino.
 func _crear_barreras() -> void:
 	var cuerpo := StaticBody3D.new()
 	add_child(cuerpo)
 	var cajas: Array[Transform3D] = []
 	var colores: Array[Color] = []
 	for lado in [1.0, -1.0]:
-		var i := 0
-		for pieza in _piezas(_orilla(lado)):
-			if minf(minf(_distancia_a_atajo(pieza[0]), _distancia_a_atajo(pieza[1])),
-					_distancia_a_atajo((pieza[0] + pieza[1]) / 2.0)) < MEDIO_ATAJO:
-				continue
-			var t := _caja_entre(pieza[0], pieza[1], 1.2, 0.8)
-			cajas.append(t)
-			colores.append(_paisaje.barreras[i % 2])
-			i += 1
-
-			_chocable(cuerpo, t)
+		_franjas(cuerpo, cajas, colores, _orilla(lado), true, _paisaje.barreras, 1.2, 0.8,
+			func(p: Vector2): return not _en_atajo(p))
 	_crear_cajas(cajas, colores)
+
+
+# Franjas de 3 m de dos colores. Cada color tiene alto y grosor un poco
+# distintos para que las caras no se encimen (eso hacía parpadear).
+func _franjas(cuerpo: StaticBody3D, cajas: Array[Transform3D], colores: Array[Color],
+		linea: PackedVector2Array, cerrada: bool, paleta: Array, alto: float, grosor: float, fuera: Callable) -> void:
+	var total := linea.size() if cerrada else linea.size() - 1
+	var largo := 0.0
+	for i in total:
+		largo += linea[i].distance_to(linea[(i + 1) % linea.size()])
+	var franjas := maxi(1, roundi(largo / 6.0)) * 2
+	var paso := largo / (franjas * 2)   # dos piezas por franja, para las curvas
+	var puntos := PackedVector2Array([linea[0]])
+	var recorrido := 0.0
+	for i in total:
+		var a := linea[i]
+		var b := linea[(i + 1) % linea.size()]
+		var tramo := a.distance_to(b)
+		while tramo > 0.0 and puntos.size() * paso <= recorrido + tramo + 0.001:
+			puntos.append(a.lerp(b, clampf((puntos.size() * paso - recorrido) / tramo, 0.0, 1.0)))
+		recorrido += tramo
+	for i in puntos.size() - 1:
+		var pieza := _recortar(puntos[i], puntos[i + 1], fuera)
+		if pieza.is_empty() or pieza[0].distance_to(pieza[1]) < 0.05:
+			continue
+		@warning_ignore("integer_division")
+		var tono := (i / 2) % 2
+		var t := _caja_entre(pieza[0], pieza[1], alto + tono * 0.05, grosor + tono * 0.06, 0.06)
+		cajas.append(t)
+		colores.append(paleta[tono])
+		_chocable(cuerpo, t)
+
+
+# Parte del segmento a-b que cumple "fuera" (busca el borde por mitades).
+func _recortar(a: Vector2, b: Vector2, fuera: Callable) -> Array:
+	var va: bool = fuera.call(a)
+	var vb: bool = fuera.call(b)
+	if va and vb:
+		return [a, b]
+	if not va and not vb:
+		return []
+	var si := a if va else b
+	var no := b if va else a
+	for i in 8:
+		var medio := (si + no) / 2.0
+		if fuera.call(medio):
+			si = medio
+		else:
+			no = medio
+	return [a, si] if va else [si, b]
+
+
+func _en_atajo(p: Vector2) -> bool:
+	var a: Vector2 = _paisaje.atajo[0]
+	var b: Vector2 = _paisaje.atajo[1]
+	var direccion := (b - a).normalized()
+	var avance := (p - a).dot(direccion)
+	return avance >= 0.0 and avance <= a.distance_to(b) and absf((p - a).dot(direccion.orthogonal())) < MEDIO_ATAJO + 0.4
 
 
 func _crear_lineas() -> void:
@@ -125,7 +176,7 @@ func _crear_lineas() -> void:
 	var i := 0
 	for pieza in _piezas(_centro):
 		if i % 2 == 0:
-			var t := _caja_entre(pieza[0], pieza[1], 0.04, 0.25)
+			var t := _caja_entre(pieza[0], pieza[1], 0.07, 0.25)
 			cajas.append(t)
 			colores.append(Color(0.95, 0.8, 0.2))
 		i += 1
@@ -204,32 +255,19 @@ func _chocable(cuerpo: StaticBody3D, t: Transform3D) -> void:
 
 
 # Camino de tierra que corta por dentro, con sus propias barreras.
+# El piso va por debajo del asfalto, así las uniones no dejan huecos.
 func _crear_atajo() -> void:
 	var a: Vector2 = _paisaje.atajo[0]
 	var b: Vector2 = _paisaje.atajo[1]
-	var direccion := (b - a).normalized()
-	var lado := direccion.orthogonal() * (MEDIO_ATAJO + 0.4)
+	var lado := (b - a).normalized().orthogonal() * (MEDIO_ATAJO + 0.4)
 	var cuerpo := StaticBody3D.new()
 	add_child(cuerpo)
-	var cajas: Array[Transform3D] = []
-	var colores: Array[Color] = []
-	# Piezas de 1 m para que las barreras cierren justo contra la calle.
-	var pasos := ceili(a.distance_to(b))
-	for i in pasos:
-		var desde := a.lerp(b, float(i) / pasos)
-		var hasta := a.lerp(b, float(i + 1) / pasos)
-		var medio := (desde + hasta) / 2.0
-		# Tierra y muros solo fuera de la calle principal.
-		if _distancia_al_centro(medio) >= MEDIO_ANCHO:
-			cajas.append(_caja_entre(desde, hasta, 0.03, MEDIO_ATAJO * 2.0))
-			colores.append(Color(0.5, 0.33, 0.18))
-		for s in [-1.0, 1.0]:
-			if _distancia_al_centro(medio + lado * s) < MEDIO_ANCHO + 0.4:
-				continue
-			var muro := _caja_entre(desde + lado * s, hasta + lado * s, 1.2, 0.8)
-			cajas.append(muro)
-			colores.append(Color(0.95, 0.55, 0.05))
-			_chocable(cuerpo, muro)
+	var cajas: Array[Transform3D] = [_caja_entre(a, b, 0.02, MEDIO_ATAJO * 2.0)]
+	var colores: Array[Color] = [Color(0.5, 0.33, 0.18)]
+	for s in [-1.0, 1.0]:
+		_franjas(cuerpo, cajas, colores, PackedVector2Array([a + lado * s, b + lado * s]), false,
+			[Color(0.95, 0.55, 0.05), Color(0.2, 0.2, 0.22)], 1.12, 0.7,
+			func(p: Vector2): return _distancia_al_centro(p) >= MEDIO_ANCHO + 0.45)
 	_crear_cajas(cajas, colores)
 
 
@@ -286,10 +324,10 @@ func altura(p: Vector2) -> float:
 
 
 # Caja apoyada en el suelo que va del punto a al punto b.
-func _caja_entre(a: Vector2, b: Vector2, alto: float, grosor: float) -> Transform3D:
+func _caja_entre(a: Vector2, b: Vector2, alto: float, grosor: float, extra := 0.2) -> Transform3D:
 	var direccion := b - a
 	var giro := atan2(direccion.x, direccion.y)
-	var base := Basis(Vector3.UP, giro) * Basis.from_scale(Vector3(grosor, alto, direccion.length() + 0.2))
+	var base := Basis(Vector3.UP, giro) * Basis.from_scale(Vector3(grosor, alto, direccion.length() + extra))
 	var medio := (a + b) / 2.0
 	return Transform3D(base, Vector3(medio.x, alto / 2.0, medio.y))
 

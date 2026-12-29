@@ -6,6 +6,10 @@ extends Camera3D
 @export var suavizado := 5.0
 
 
+func _ready() -> void:
+	near = 0.5   # más precisión de profundidad: evita parpadeos a lo lejos
+
+
 func _physics_process(delta: float) -> void:
 	if objetivo == null:
 		return
