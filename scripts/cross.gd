@@ -31,6 +31,9 @@ class Vehiculo extends CharacterBody3D:
 
 
 var moto := true
+var _fase := 0.0          # cambia las curvas y lomas en cada partida
+var _salto := 65.0       # metros entre rampas
+var _llamas: Array[MeshInstance3D] = []
 var jugador: Vehiculo
 var rivales: Array[Vehiculo] = []
 var puntos := 0
@@ -43,6 +46,8 @@ var gasto_nitro := 0.3
 func _ready() -> void:
 	Datos.cargar_progreso()
 	moto = Datos.modo_cross == "moto"
+	_fase = randf() * TAU
+	_salto = randf_range(55.0, 80.0)
 	var cielo := Color(0.55, 0.74, 0.95) if moto else Color(0.93, 0.66, 0.45)
 	_crear_mundo(cielo, Color(0.75, 0.78, 0.85), 450.0)
 	_crear_terreno()
@@ -60,7 +65,7 @@ func _ready() -> void:
 	manejo = ajustes.giro
 	gasto_nitro = ajustes.gasto_nitro * 0.75
 
-	jugador = _crear_vehiculo(Datos.AUTOS[i].tipo, Datos.color_de(i), -2.0)
+	jugador = _crear_vehiculo(Datos.AUTOS[i].tipo, Datos.color_de(i), -2.0, Datos.variante(i))
 	jugador.velocidad_maxima = ajustes.velocidad_maxima
 	jugador.nombre = "TÚ"
 	jugador.add_child(Sonido.new())
@@ -73,13 +78,23 @@ func _ready() -> void:
 
 	var letreros := {"tactil_drift": "PIRUETA" if moto else "FRENO\nMANO"}
 	_crear_interfaz(letreros)
+	var ayuda := _letrero(19)
+	ayuda.text = "Shift: nitro  ·  Espacio: %s  ·  R: centrar" % ("pirueta en el aire" if moto else "freno de mano")
+	ayuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ayuda.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	ayuda.offset_top = -44
+	ayuda.offset_bottom = -10
+	for x in ([0.0] if moto else [-0.6, 0.6]):
+		var llama := _bloque(jugador, Vector3(0.3, 0.3, 1.4), Vector3(x, 0.15, 2.3), Datos.color_estela(), true)
+		llama.visible = false
+		_llamas.append(llama)
 	_avisar("MOTOCROSS" if moto else "MONTAÑA 4x4", 1.0)
 	_seguir(100.0)
 
 
 # ---------- La pista ----------
 func centro(s: float) -> float:
-	var curva := sin(s * 0.011) * 16.0 + sin(s * 0.029) * 6.0
+	var curva := sin(s * 0.011 + _fase) * 16.0 + sin(s * 0.029 + _fase * 2.0) * 7.0
 	return curva * clampf((s - 30.0) / 60.0, 0.0, 1.0)
 
 
@@ -88,15 +103,15 @@ func suelo(s: float) -> float:
 	var h := 0.0
 	if moto:
 		# Lomas suaves y rampas de salto cada 65 m.
-		h = sin(s * 0.022) * 2.0 + sin(s * 0.19) * 0.22
-		var t := fposmod(s, 65.0)
+		h = sin(s * 0.022 + _fase) * 2.0 + sin(s * 0.19) * 0.22
+		var t := fposmod(s, _salto)
 		if t > 40.0 and t < 50.0:
 			h += (t - 40.0) / 10.0 * 2.8
 		elif t >= 50.0 and t < 52.5:
 			h += (52.5 - t) / 2.5 * 2.8
 	else:
 		# Montaña: subidas largas, bajadas y piedras.
-		h = sin(s * 0.019) * 6.0 + sin(s * 0.051 + 1.0) * 2.4 + sin(s * 0.23) * 0.35
+		h = sin(s * 0.019 + _fase) * 6.0 + sin(s * 0.051 + _fase * 3.0) * 2.4 + sin(s * 0.23) * 0.35
 	return h * suave
 
 
@@ -177,13 +192,13 @@ func _crear_adornos() -> void:
 		_bloque(self, Vector3(MEDIO_ANCHO * 2.0 + 1.6, 1.2, 0.5), _mundo(donde, 0.0, base + 6.2), Color(1.0, 0.65, 0.1))
 
 
-func _crear_vehiculo(tipo: String, color: Color, x: float) -> Vehiculo:
+func _crear_vehiculo(tipo: String, color: Color, x: float, variante := 0) -> Vehiculo:
 	var v := Vehiculo.new()
 	v.collision_layer = 0
 	v.collision_mask = 0
 	v.x = x
 	add_child(v)
-	Modelos.armar(v, tipo, material(color))
+	Modelos.armar(v, tipo, material(color), variante)
 	var modelo := v.get_node("Modelo")
 	for hijo in modelo.get_children():
 		if hijo.name != "Chasis":
@@ -213,6 +228,11 @@ func _physics_process(delta: float) -> void:
 		_mover(r, delta, quiere, false, clampf(meta - r.x, -1.0, 1.0), false, false, false)
 
 	_seguir(delta)
+	var turbo := _pulsa([KEY_SHIFT, KEY_N], "tactil_nitro") and jugador.nitro > 0.0 and not terminado
+	for llama in _llamas:
+		llama.visible = turbo
+		llama.scale.z = randf_range(0.7, 1.3)
+	camara.fov = lerpf(camara.fov, 90.0 if turbo else 75.0, 1.0 - exp(-6.0 * delta))
 	var lugar := 1
 	for r in rivales:
 		if (r.llegada > 0.0 and (jugador.llegada == 0.0 or r.llegada < jugador.llegada)) or (r.llegada == 0.0 and jugador.llegada == 0.0 and r.s > jugador.s):
