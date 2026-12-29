@@ -8,7 +8,10 @@ Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. 
 - **Carrera:** 5 rivales y copas de 10 niveles que no se acaban. Cada nivel sortea paisaje y clase de vehículo: todos corren con deportivos o con camionetas.
 - **Contrarreloj:** pista al azar y mejor tiempo guardado.
 - **10 paisajes:** Ciudad, Nieve, Desierto, Costa, Bosque, Montaña, Selva, Cañón, Volcán y Autódromo, con día, atardecer o noche al azar.
-- **Tienda:** deportivos, camionetas, fórmulas y motos, con vista 3D, mejoras y pinturas.
+- **Tienda y garaje:** seis clases de vehículo, con vista 3D, mejoras, pinturas y estelas de nitro.
+- **Aire:** jets y helicópteros corren hasta la base enemiga y combaten.
+- **Motocross y montaña 4x4:** terracería con relieve, saltos y piruetas.
+- **Dos jugadores:** pantalla dividida en PC (WASD contra flechas).
 - **En pista:** derrape, nitro, rampas y atajos.
 
 ## Tecnologías
