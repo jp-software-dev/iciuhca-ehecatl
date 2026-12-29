@@ -8,7 +8,7 @@ extends RefCounted
 const PAISAJES: Array[Dictionary] = [
 	{
 		"rampas": [Vector2(0, -28), Vector2(30, 75)], "atajo": [Vector2(70, -22), Vector2(70, 47)],
-		"id": "ciudad", "nombre": "Ciudad",
+		"id": "ciudad", "clases": ["deportivo"], "nombre": "Ciudad",
 		"suelo": Color(0.45, 0.43, 0.4), "asfalto": Color(0.17, 0.18, 0.2),
 		"barreras": [Color(0.82, 0.1, 0.12), Color(0.93, 0.93, 0.9)],
 		"esquinas": [Vector2(0, -70), Vector2(70, -70), Vector2(70, -10), Vector2(35, -10),
@@ -17,7 +17,7 @@ const PAISAJES: Array[Dictionary] = [
 	},
 	{
 		"rampas": [Vector2(0, -30), Vector2(-40, 70)], "atajo": [Vector2(-65, -42), Vector2(-65, 22)],
-		"id": "nevado", "nombre": "Nieve",
+		"id": "nevado", "clases": ["todoterreno"], "nombre": "Nieve",
 		"suelo": Color(0.74, 0.79, 0.88), "asfalto": Color(0.24, 0.27, 0.32),
 		"barreras": [Color(0.1, 0.3, 0.7), Color(0.95, 0.6, 0.1)],
 		"esquinas": [Vector2(0, -75), Vector2(-65, -75), Vector2(-65, -30), Vector2(-30, -30),
@@ -25,7 +25,7 @@ const PAISAJES: Array[Dictionary] = [
 	},
 	{
 		"rampas": [Vector2(0, -28), Vector2(75, -5)], "atajo": [Vector2(75, 45), Vector2(30, 45)],
-		"id": "sonora", "nombre": "Desierto",
+		"id": "sonora", "clases": ["deportivo", "todoterreno"], "nombre": "Desierto",
 		"suelo": Color(0.7, 0.5, 0.29), "asfalto": Color(0.25, 0.2, 0.18),
 		"barreras": [Color(0.55, 0.25, 0.12), Color(0.95, 0.85, 0.6)],
 		"esquinas": [Vector2(0, -80), Vector2(75, -80), Vector2(75, 80), Vector2(40, 80),
@@ -33,7 +33,7 @@ const PAISAJES: Array[Dictionary] = [
 	},
 	{
 		"rampas": [Vector2(0, -20), Vector2(45, 60)], "atajo": [Vector2(75, -32), Vector2(75, 32)],
-		"id": "oaxaca", "nombre": "Costa",
+		"id": "oaxaca", "clases": ["deportivo"], "nombre": "Costa",
 		"suelo": Color(0.72, 0.6, 0.38), "asfalto": Color(0.22, 0.22, 0.24),
 		"barreras": [Color(0.05, 0.6, 0.65), Color(0.95, 0.95, 0.9)],
 		"esquinas": [Vector2(0, -60), Vector2(35, -60), Vector2(35, -85), Vector2(75, -85),
@@ -42,7 +42,7 @@ const PAISAJES: Array[Dictionary] = [
 	},
 	{
 		"rampas": [Vector2(-75, 0)], "atajo": [Vector2(-25, -50), Vector2(-75, -50)],
-		"id": "bosque", "nombre": "Bosque",
+		"id": "bosque", "clases": ["todoterreno"], "nombre": "Bosque",
 		"suelo": Color(0.27, 0.45, 0.22), "asfalto": Color(0.2, 0.19, 0.18),
 		"barreras": [Color(0.45, 0.28, 0.14), Color(0.9, 0.8, 0.35)],
 		"esquinas": [Vector2(0, -50), Vector2(-35, -50), Vector2(-35, -80), Vector2(-75, -80),
@@ -52,32 +52,32 @@ const PAISAJES: Array[Dictionary] = [
 
 const AUTOS: Array[Dictionary] = [
 	{
-		"id": "viento", "precio": 0, "tipo": "calle", "nombre": "Viento", "detalle": "Equilibrado",
+		"id": "viento", "clase": "deportivo", "precio": 0, "tipo": "calle", "nombre": "Viento", "detalle": "Equilibrado",
 		"color": Color(0.85, 0.12, 0.1),
 		"ajustes": {},   # usa los valores de auto.gd
 	},
 	{
-		"id": "rayo", "precio": 300, "tipo": "pista", "nombre": "Rayo", "detalle": "Veloz, gira menos",
+		"id": "rayo", "clase": "deportivo", "precio": 300, "tipo": "pista", "nombre": "Rayo", "detalle": "Veloz, gira menos",
 		"color": Color(0.1, 0.35, 0.85),
 		"ajustes": {"velocidad_maxima": 36.0, "aceleracion": 16.0, "giro": 1.9},
 	},
 	{
-		"id": "jaguar", "precio": 500, "tipo": "pista", "nombre": "Cometa", "detalle": "Derrapa fácil",
+		"id": "jaguar", "clase": "deportivo", "precio": 500, "tipo": "pista", "nombre": "Cometa", "detalle": "Derrapa fácil",
 		"color": Color(0.95, 0.65, 0.05),
 		"ajustes": {"velocidad_maxima": 28.0, "agarre": 6.0, "agarre_derrape": 0.9, "giro_derrape": 1.6},
 	},
 	{
-		"id": "aguila", "precio": 1200, "tipo": "pista", "nombre": "Halcón", "detalle": "El más completo",
+		"id": "aguila", "clase": "deportivo", "precio": 1200, "tipo": "pista", "nombre": "Halcón", "detalle": "El más completo",
 		"color": Color(0.45, 0.12, 0.6),
 		"ajustes": {"velocidad_maxima": 35.0, "aceleracion": 22.0, "agarre": 9.0, "giro": 2.3},
 	},
 	{
-		"id": "bisonte", "precio": 600, "tipo": "todoterreno", "nombre": "Bisonte", "detalle": "Todoterreno firme",
+		"id": "bisonte", "clase": "todoterreno", "precio": 0, "tipo": "todoterreno", "nombre": "Bisonte", "detalle": "Todoterreno firme",
 		"color": Color(0.3, 0.42, 0.18),
 		"ajustes": {"velocidad_maxima": 27.0, "aceleracion": 20.0, "agarre": 11.0},
 	},
 	{
-		"id": "titan", "precio": 1000, "tipo": "todoterreno", "nombre": "Titán", "detalle": "Todoterreno potente",
+		"id": "titan", "clase": "todoterreno", "precio": 1000, "tipo": "todoterreno", "nombre": "Titán", "detalle": "Todoterreno potente",
 		"color": Color(0.9, 0.38, 0.05),
 		"ajustes": {"velocidad_maxima": 32.0, "aceleracion": 24.0, "agarre": 12.0, "giro": 2.4},
 	},
@@ -123,7 +123,9 @@ const PINTURAS: Array[Dictionary] = [
 	{"id": "oro", "nombre": "Oro", "precio": 300, "color": Color(0.95, 0.75, 0.2)},
 ]
 
-static var comprados: Array = ["viento"]     # autos
+static var comprados: Array = ["viento", "bisonte"]   # uno gratis por clase
+static var auto_de := {"deportivo": 0, "todoterreno": 4}   # elegido en cada clase
+const NOMBRE_CLASE := {"deportivo": "deportivos", "todoterreno": "camionetas"}
 static var pinturas: Array = ["original"]    # pinturas compradas
 static var pintura_de := {}                  # id de auto -> id de pintura
 static var niveles_mejora := {}              # "auto/mejora" -> 0 a 3
@@ -150,21 +152,25 @@ static var semilla := 0       # orden al azar de los paisajes
 static var ruta_progreso := "user://progreso.cfg"
 
 
-# Los niveles no se acaban: cada bloque de 10 es una copa en un paisaje.
-# Cada vuelta por los 5 paisajes sale en un orden distinto.
+# Los niveles no se acaban. Paisaje y clase salen al azar pero quedan fijos
+# para cada nivel: cada 5 niveles aparecen los 5 paisajes, revueltos.
 static func paisaje_de(n: int) -> int:
-	@warning_ignore("integer_division")
-	var bloque := n / NIVELES_POR_PAISAJE
 	var azar := RandomNumberGenerator.new()
 	@warning_ignore("integer_division")
-	azar.seed = semilla + bloque / PAISAJES.size()
+	azar.seed = hash([semilla, n / PAISAJES.size()])
 	var orden := range(PAISAJES.size())
 	for i in range(orden.size() - 1, 0, -1):
 		var j := azar.randi_range(0, i)
 		var temporal: int = orden[i]
 		orden[i] = orden[j]
 		orden[j] = temporal
-	return orden[bloque % PAISAJES.size()]
+	return orden[n % PAISAJES.size()]
+
+
+# Todos corren con la misma clase de vehículo, según el paisaje.
+static func clase_de(n: int) -> String:
+	var clases: Array = PAISAJES[paisaje_de(n)].clases
+	return clases[absi(hash([semilla, n, "clase"])) % clases.size()]
 
 
 static func copa_de(n: int) -> int:
@@ -177,7 +183,23 @@ static func preparar_carrera() -> void:
 	carrera = true
 	nivel_actual = nivel
 	paisaje = paisaje_de(nivel_actual)
+	auto = auto_de[clase_de(nivel_actual)]
 	horario = randi() % HORARIOS.size()
+
+
+# Contrarreloj: pista, horario y clase al azar.
+static func preparar_contrarreloj() -> void:
+	carrera = false
+	paisaje = randi() % PAISAJES.size()
+	auto = auto_de[PAISAJES[paisaje].clases.pick_random()]
+	horario = randi() % HORARIOS.size()
+
+
+static func elegir_auto(i: int) -> void:
+	if AUTOS[i].id in comprados:
+		auto = i
+		auto_de[AUTOS[i].clase] = i
+	guardar_progreso()
 
 
 # Suma puntos al ganar un nivel. Al cerrar la copa regresa su aviso y paga el bono.
@@ -208,12 +230,17 @@ static func cargar_progreso() -> void:
 	copa_puntos = archivo.get_value("campeonato", "copa_puntos", 0)
 	copas = archivo.get_value("campeonato", "copas", [0, 0, 0])
 	comprados = archivo.get_value("tienda", "autos", ["viento"])
+	if not "bisonte" in comprados:
+		comprados.append("bisonte")
 	pinturas = archivo.get_value("tienda", "pinturas", ["original"])
 	pintura_de = archivo.get_value("tienda", "pintura_de", {})
 	niveles_mejora = archivo.get_value("tienda", "mejoras", {})
-	auto = archivo.get_value("tienda", "auto", 0)
-	if auto < 0 or auto >= AUTOS.size() or not AUTOS[auto].id in comprados:
-		auto = 0
+	var guardados: Dictionary = archivo.get_value("tienda", "auto_de", {})
+	auto_de = {"deportivo": 0, "todoterreno": 4}
+	for clase in auto_de:
+		var i: int = guardados.get(clase, auto_de[clase])
+		if i >= 0 and i < AUTOS.size() and AUTOS[i].clase == clase and AUTOS[i].id in comprados:
+			auto_de[clase] = i
 	if semilla == 0:
 		semilla = randi_range(1, 1000000)
 		guardar_progreso()
@@ -230,7 +257,7 @@ static func guardar_progreso() -> void:
 	archivo.set_value("tienda", "pinturas", pinturas)
 	archivo.set_value("tienda", "pintura_de", pintura_de)
 	archivo.set_value("tienda", "mejoras", niveles_mejora)
-	archivo.set_value("tienda", "auto", auto)
+	archivo.set_value("tienda", "auto_de", auto_de)
 	var error := archivo.save(ruta_progreso)
 	if error != OK:
 		push_warning("No se pudo guardar el progreso: %s" % error_string(error))
@@ -248,8 +275,7 @@ static func comprar_auto(i: int) -> void:
 	var id: String = AUTOS[i].id
 	if not id in comprados and _pagar(AUTOS[i].precio):
 		comprados.append(id)
-		auto = i
-	guardar_progreso()
+	elegir_auto(i)
 
 
 static func nivel_mejora(i: int, mejora: int) -> int:

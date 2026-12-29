@@ -213,19 +213,18 @@ func _crear_atajo() -> void:
 	add_child(cuerpo)
 	var cajas: Array[Transform3D] = []
 	var colores: Array[Color] = []
-	var pasos := ceili(a.distance_to(b) / TRAMO)
+	# Piezas de 1 m para que las barreras cierren justo contra la calle.
+	var pasos := ceili(a.distance_to(b))
 	for i in pasos:
 		var desde := a.lerp(b, float(i) / pasos)
 		var hasta := a.lerp(b, float(i + 1) / pasos)
 		var medio := (desde + hasta) / 2.0
-		# Solo fuera de la calle principal.
-		if _distancia_al_centro(medio) < MEDIO_ANCHO:
-			continue
-		var piso := _caja_entre(desde, hasta, 0.03, MEDIO_ATAJO * 2.0)
-		cajas.append(piso)
-		colores.append(Color(0.5, 0.33, 0.18))
+		# Tierra y muros solo fuera de la calle principal.
+		if _distancia_al_centro(medio) >= MEDIO_ANCHO:
+			cajas.append(_caja_entre(desde, hasta, 0.03, MEDIO_ATAJO * 2.0))
+			colores.append(Color(0.5, 0.33, 0.18))
 		for s in [-1.0, 1.0]:
-			if _distancia_al_centro(medio + lado * s) < MEDIO_ANCHO + 1.0:
+			if _distancia_al_centro(medio + lado * s) < MEDIO_ANCHO + 0.4:
 				continue
 			var muro := _caja_entre(desde + lado * s, hasta + lado * s, 1.2, 0.8)
 			cajas.append(muro)

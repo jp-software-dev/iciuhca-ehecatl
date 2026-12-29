@@ -35,12 +35,10 @@ func _dibujar() -> void:
 	var nombres: Array[String] = []
 	for auto in Datos.AUTOS:
 		nombres.append("%s\n%s" % [auto.nombre, auto.detalle])
-	_filas_autos(columna, nombres, _viendo, [], func(i: int):
+	_filas_autos(columna, nombres, [_viendo, _viendo], [], func(i: int):
 		_viendo = i
-		if Datos.AUTOS[i].id in Datos.comprados:
-			Datos.auto = i
-			Datos.guardar_progreso()
-		_dibujar.call_deferred())
+		Datos.elegir_auto(i)
+		_dibujar.call_deferred(), true)
 
 	var elegido := Datos.AUTOS[_viendo]
 	if elegido.id in Datos.comprados:
