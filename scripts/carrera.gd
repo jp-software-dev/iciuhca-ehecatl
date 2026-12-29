@@ -30,7 +30,7 @@ func _poner_auto() -> void:
 	var elegido := Datos.AUTOS[Datos.auto]
 	for propiedad in elegido.ajustes:
 		$Auto.set(propiedad, elegido.ajustes[propiedad])
-	for i in Datos.MEJORAS.size():
+	for i in Datos.mejoras_de(Datos.auto):
 		var mejora := Datos.MEJORAS[i]
 		$Auto.set(mejora.propiedad, $Auto.get(mejora.propiedad) + mejora.extra * Datos.nivel_mejora(Datos.auto, i))
 	var pintura := StandardMaterial3D.new()
@@ -43,7 +43,7 @@ func _poner_auto() -> void:
 func _crear_llamas() -> void:
 	var fuego := StandardMaterial3D.new()
 	fuego.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fuego.albedo_color = Color(0.3, 0.75, 1.0)
+	fuego.albedo_color = Datos.color_estela()
 	var caja := BoxMesh.new()
 	caja.size = Vector3(0.3, 0.3, 1.2)
 	for x in [-0.55, 0.55]:

@@ -13,6 +13,9 @@ signal reiniciado
 @export var agarre_derrape := 1.5
 @export var giro_derrape := 1.4
 @export var gasto_nitro := 0.4   # parte del tanque que se gasta por segundo
+@export var recarga_nitro := 0.04
+# 0: un solo jugador (WASD o flechas). En pantalla dividida: 1 = WASD, 2 = flechas.
+@export var jugador := 0
 
 var puntos_drift := 0.0
 var derrapando := false
@@ -27,15 +30,15 @@ func _physics_process(delta: float) -> void:
 	var avanzar := _control(KEY_W, KEY_UP, "tactil_acelerar")
 	var atras := _control(KEY_S, KEY_DOWN, "tactil_frenar")
 	var volante := _control(KEY_A, KEY_LEFT, "tactil_izquierda") - _control(KEY_D, KEY_RIGHT, "tactil_derecha")
-	var freno_mano := Input.is_physical_key_pressed(KEY_SPACE) or _tocando("tactil_drift")
+	var freno_mano := _tecla([KEY_SPACE], [KEY_ENTER, KEY_KP_ENTER]) or _tocando("tactil_drift")
 
-	# Nitro: Shift o N.
-	var pide_nitro := Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_N) or _tocando("tactil_nitro")
+	# Nitro: Shift o N (jugador 2: Ctrl derecho o punto).
+	var pide_nitro := _tecla([KEY_SHIFT, KEY_N], [KEY_CTRL, KEY_PERIOD]) or _tocando("tactil_nitro")
 	usando_nitro = pide_nitro and avanzar > 0.0 and nitro > 0.0
 	if usando_nitro:
 		nitro -= gasto_nitro * delta
 	else:
-		nitro += (0.24 if derrapando else 0.04) * delta
+		nitro += (recarga_nitro + (0.2 if derrapando else 0.0)) * delta
 	nitro = clampf(nitro, 0.0, 1.0)
 
 	var frente := -global_transform.basis.z
@@ -97,7 +100,13 @@ func _physics_process(delta: float) -> void:
 
 # 1.0 si se presiona alguna de las dos teclas o el botón táctil.
 func _control(a: Key, b: Key, accion: String) -> float:
-	return 1.0 if Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) or _tocando(accion) else 0.0
+	return 1.0 if _tecla([a], [b]) or _tocando(accion) else 0.0
+
+
+# Las teclas del primer grupo son del jugador 1 y las del segundo, del 2.
+func _tecla(uno: Array, dos: Array) -> bool:
+	var teclas := uno + dos if jugador == 0 else (uno if jugador == 1 else dos)
+	return teclas.any(func(k: Key): return Input.is_physical_key_pressed(k))
 
 
 # Las acciones táctiles las crea tactil.gd; sin ese nodo, solo hay teclado.

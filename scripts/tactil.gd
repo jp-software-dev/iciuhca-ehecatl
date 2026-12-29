@@ -8,6 +8,7 @@ extends CanvasLayer
 # haciendo clic (un botón a la vez).
 @export var mostrar_en_pc := false
 
+var textos := {}   # acción -> letrero, para los modos que usan otros
 var _botones := {}
 
 
@@ -41,7 +42,7 @@ func _crear(accion: String, texto: String, r: int) -> void:
 	boton.passby_press = true
 
 	var etiqueta := Label.new()
-	etiqueta.text = texto
+	etiqueta.text = textos.get(accion, texto)
 	etiqueta.size = Vector2(r, r) * 2.0
 	etiqueta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	etiqueta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

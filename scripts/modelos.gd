@@ -12,7 +12,7 @@ static func armar(auto: Node3D, tipo: String, pintura: Material) -> void:
 			hijo.queue_free()
 	var modelo := Node3D.new()
 	modelo.name = "Modelo"
-	modelo.set_meta("moto", tipo == "moto")
+	modelo.set_meta("moto", tipo.begins_with("moto"))
 	auto.add_child(modelo)
 	var c := Node3D.new()
 	c.name = "Chasis"
@@ -66,6 +66,54 @@ static func armar(auto: Node3D, tipo: String, pintura: Material) -> void:
 			var goma := _rueda_malla(0.55, 0.3)
 			for z in [-1.15, 1.05]:
 				_poner_rueda(modelo, goma, Vector3(0, 0.05, z), 0.55, 0.3, negro, blanco)
+		"camion":
+			_caja(c, "Carroceria", Vector3(2.3, 0.8, 4.3), Vector3(0, 0.55, 0), pintura)
+			_caja(c, "Cabina", Vector3(2.2, 1.0, 1.6), Vector3(0, 1.45, -0.5), pintura)
+			_caja(c, "Parabrisas", Vector3(2.0, 0.55, 0.1), Vector3(0, 1.6, -1.32), vidrio)
+			_caja(c, "Caja", Vector3(2.35, 0.5, 1.9), Vector3(0, 1.15, 1.2), negro)
+			for x in [-1.0, 1.0]:
+				_caja(c, "Escape", Vector3(0.18, 1.5, 0.18), Vector3(x, 1.7, 0.45), blanco)
+			_caja(c, "Defensa", Vector3(2.5, 0.45, 0.3), Vector3(0, 0.35, -2.25), blanco)
+			_luces(c, 0.85, 0.65, -2.16, 2.16, luz, freno)
+			_ruedas(modelo, 0.85, 0.65, 1.3, 0.35, negro, blanco)
+		"moto_pista":
+			_caja(c, "Carroceria", Vector3(0.6, 0.5, 2.0), Vector3(0, 0.15, 0.0), pintura)
+			_caja(c, "Carenado", Vector3(0.75, 0.75, 0.9), Vector3(0, 0.3, -0.8), pintura)
+			_caja(c, "Franja", Vector3(0.77, 0.14, 0.92), Vector3(0, 0.35, -0.8), blanco)
+			_caja(c, "Parabrisas", Vector3(0.5, 0.35, 0.08), Vector3(0, 0.82, -1.1), vidrio)
+			_caja(c, "Cola", Vector3(0.45, 0.25, 0.7), Vector3(0, 0.55, 1.0), pintura)
+			_caja(c, "Torso", Vector3(0.55, 0.5, 0.85), Vector3(0, 0.8, 0.1), pintura)
+			_caja(c, "Piernas", Vector3(0.7, 0.3, 0.8), Vector3(0, 0.42, 0.3), negro)
+			_esfera(c, 0.3, Vector3(0, 1.1, -0.45), blanco)
+			_luces(c, 0.0, 0.4, -1.27, 1.37, luz, freno)
+			var llanta := _rueda_malla(0.6, 0.38)
+			for z in [-1.3, 1.25]:
+				_poner_rueda(modelo, llanta, Vector3(0, 0.1, z), 0.6, 0.38, negro, pintura)
+		"jet":
+			_caja(c, "Fuselaje", Vector3(0.9, 0.7, 4.6), Vector3.ZERO, pintura)
+			_caja(c, "Nariz", Vector3(0.5, 0.4, 1.3), Vector3(0, 0, -2.85), pintura)
+			_caja(c, "Cabina", Vector3(0.6, 0.35, 1.2), Vector3(0, 0.45, -1.2), vidrio)
+			for x in [-1.0, 1.0]:
+				_caja_girada(c, Vector3(2.4, 0.12, 1.2), Vector3(x * 1.35, -0.05, 0.6), -x * 0.45, pintura)
+				_caja_girada(c, Vector3(1.0, 0.1, 0.6), Vector3(x * 0.75, 0.0, 2.1), -x * 0.4, pintura)
+				_caja(c, "Misil", Vector3(0.18, 0.18, 1.3), Vector3(x * 1.7, -0.25, 0.7), blanco)
+			_caja(c, "Timon", Vector3(0.1, 1.2, 0.9), Vector3(0, 0.8, 1.9), pintura)
+			_caja(c, "Tobera", Vector3(0.6, 0.5, 0.2), Vector3(0, 0, 2.4), freno)
+		"heli":
+			_caja(c, "Cabina", Vector3(1.7, 1.4, 2.4), Vector3.ZERO, pintura)
+			_caja(c, "Cristal", Vector3(1.5, 0.8, 0.15), Vector3(0, 0.2, -1.22), vidrio)
+			_caja(c, "Cola", Vector3(0.45, 0.45, 2.8), Vector3(0, 0.2, 2.5), pintura)
+			_caja(c, "Aleta", Vector3(0.12, 1.1, 0.6), Vector3(0, 0.7, 3.8), pintura)
+			_caja(c, "Mastil", Vector3(0.2, 0.5, 0.2), Vector3(0, 0.9, 0), negro)
+			for x in [-0.8, 0.8]:
+				_caja(c, "Patin", Vector3(0.14, 0.14, 2.6), Vector3(x, -1.15, 0), negro)
+				_caja(c, "Arma", Vector3(0.25, 0.25, 1.2), Vector3(x * 1.3, -0.5, -0.4), negro)
+			var rotor := Node3D.new()
+			rotor.name = "Rotor"
+			rotor.position = Vector3(0, 1.2, 0)
+			c.add_child(rotor)
+			_caja(rotor, "Aspa", Vector3(6.4, 0.06, 0.3), Vector3.ZERO, negro)
+			_caja(rotor, "Aspa2", Vector3(0.3, 0.06, 6.4), Vector3.ZERO, negro)
 		_:
 			_caja(c, "Carroceria", Vector3(2.0, 0.6, 4.0), Vector3.ZERO, pintura)
 			_caja(c, "Cabina", Vector3(1.7, 0.6, 1.8), Vector3(0, 0.6, 0.4), vidrio)
@@ -86,6 +134,12 @@ static func _caja(padre: Node3D, nombre: String, tamano: Vector3, lugar: Vector3
 	var caja := BoxMesh.new()
 	caja.size = tamano
 	_pieza(padre, nombre, caja, Transform3D(Basis(), lugar), material)
+
+
+static func _caja_girada(padre: Node3D, tamano: Vector3, lugar: Vector3, giro: float, material: Material) -> void:
+	var caja := BoxMesh.new()
+	caja.size = tamano
+	_pieza(padre, "Ala", caja, Transform3D(Basis(Vector3.UP, giro), lugar), material)
 
 
 static func _esfera(padre: Node3D, radio: float, lugar: Vector3, material: Material) -> void:

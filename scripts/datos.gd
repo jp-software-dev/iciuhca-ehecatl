@@ -143,6 +143,42 @@ const AUTOS: Array[Dictionary] = [
 		"color": Color(0.12, 0.12, 0.16),
 		"ajustes": {"velocidad_maxima": 37.0, "aceleracion": 27.0, "agarre": 10.0, "giro": 2.8},
 	},
+	{
+		"id": "relampago", "clase": "deportivo", "precio": 2000, "tipo": "pista", "nombre": "Relámpago", "detalle": "Súper deportivo",
+		"color": Color(0.1, 0.75, 0.3),
+		"ajustes": {"velocidad_maxima": 39.0, "aceleracion": 25.0, "agarre": 10.0, "giro": 2.3},
+	},
+	{
+		"id": "mamut", "clase": "todoterreno", "precio": 1800, "tipo": "camion", "nombre": "Mamut", "detalle": "Camión gigante",
+		"color": Color(0.15, 0.3, 0.6),
+		"ajustes": {"velocidad_maxima": 34.0, "aceleracion": 23.0, "agarre": 13.0, "giro": 2.2},
+	},
+	{
+		"id": "vibora", "clase": "moto", "precio": 1400, "tipo": "moto_pista", "nombre": "Víbora", "detalle": "Súper moto",
+		"color": Color(0.85, 0.05, 0.15),
+		"ajustes": {"velocidad_maxima": 41.0, "aceleracion": 29.0, "agarre": 11.0, "giro": 2.8},
+	},
+	# Aéreos: "agarre" es la maniobra; "vida" y "cadencia" (disparos por segundo) son del combate.
+	{
+		"id": "saeta", "clase": "jet", "precio": 0, "tipo": "jet", "nombre": "Saeta", "detalle": "Caza ligero",
+		"color": Color(0.6, 0.65, 0.72),
+		"ajustes": {"velocidad_maxima": 60.0, "agarre": 1.3, "vida": 100.0, "cadencia": 5.0},
+	},
+	{
+		"id": "condor", "clase": "jet", "precio": 1500, "tipo": "jet", "nombre": "Cóndor", "detalle": "Caza pesado",
+		"color": Color(0.2, 0.24, 0.32),
+		"ajustes": {"velocidad_maxima": 70.0, "agarre": 1.5, "vida": 150.0, "cadencia": 7.0},
+	},
+	{
+		"id": "libelula", "clase": "helicoptero", "precio": 0, "tipo": "heli", "nombre": "Libélula", "detalle": "Helicóptero ágil",
+		"color": Color(0.25, 0.5, 0.3),
+		"ajustes": {"velocidad_maxima": 34.0, "agarre": 1.7, "vida": 120.0, "cadencia": 4.0},
+	},
+	{
+		"id": "tabano", "clase": "helicoptero", "precio": 1200, "tipo": "heli", "nombre": "Tábano", "detalle": "Helicóptero artillado",
+		"color": Color(0.5, 0.15, 0.12),
+		"ajustes": {"velocidad_maxima": 40.0, "agarre": 1.9, "vida": 180.0, "cadencia": 6.5},
+	},
 ]
 
 # La misma pista con distinta luz. "sol" son los grados (altura, rumbo).
@@ -174,7 +210,27 @@ const MEJORAS: Array[Dictionary] = [
 	{"id": "llantas", "nombre": "Llantas (agarre)", "propiedad": "agarre", "extra": 1.0},
 	{"id": "nitro", "nombre": "Nitro (dura más)", "propiedad": "gasto_nitro", "extra": -0.04},
 	{"id": "frenos", "nombre": "Frenos", "propiedad": "frenado", "extra": 5.0},
+	{"id": "recarga", "nombre": "Recarga de nitro", "propiedad": "recarga_nitro", "extra": 0.012},
+	{"id": "derrape", "nombre": "Control de derrape", "propiedad": "giro_derrape", "extra": 0.08,
+		"clases": ["deportivo", "todoterreno", "formula", "moto"]},
+	{"id": "blindaje", "nombre": "Blindaje", "propiedad": "vida", "extra": 20.0, "clases": ["jet", "helicoptero"]},
+	{"id": "canon", "nombre": "Cañón (cadencia)", "propiedad": "cadencia", "extra": 0.8, "clases": ["jet", "helicoptero"]},
 ]
+
+# Color del fuego del nitro.
+const ESTELAS: Array[Dictionary] = [
+	{"id": "azul", "nombre": "Azul", "precio": 0, "color": Color(0.3, 0.75, 1.0)},
+	{"id": "fuego", "nombre": "Fuego", "precio": 100, "color": Color(1.0, 0.45, 0.05)},
+	{"id": "verde", "nombre": "Verde", "precio": 150, "color": Color(0.3, 1.0, 0.35)},
+	{"id": "violeta", "nombre": "Violeta", "precio": 150, "color": Color(0.75, 0.3, 1.0)},
+	{"id": "rosa", "nombre": "Rosa", "precio": 200, "color": Color(1.0, 0.25, 0.6)},
+]
+static var estelas: Array = ["azul"]   # compradas
+static var estela := "azul"            # puesta
+static var modo_aire := "jet"          # "jet" o "helicoptero"
+static var modo_cross := "moto"        # "moto" o "todoterreno"
+
+const AEREAS := ["jet", "helicoptero"]
 const COSTO_MEJORA := [100, 200, 350, 500, 700]   # nivel 1 al 5
 
 # "original" usa el color propio de cada auto.
@@ -187,11 +243,12 @@ const PINTURAS: Array[Dictionary] = [
 	{"id": "oro", "nombre": "Oro", "precio": 300, "color": Color(0.95, 0.75, 0.2)},
 ]
 
-const GRATIS := ["viento", "bisonte", "flecha", "avispa"]   # uno por clase
-const AUTO_INICIAL := {"deportivo": 0, "todoterreno": 4, "formula": 6, "moto": 8}
+const GRATIS := ["viento", "bisonte", "flecha", "avispa", "saeta", "libelula"]   # uno por clase
+const AUTO_INICIAL := {"deportivo": 0, "todoterreno": 4, "formula": 6, "moto": 8, "jet": 13, "helicoptero": 15}
 static var comprados: Array = GRATIS.duplicate()
 static var auto_de := AUTO_INICIAL.duplicate()   # elegido en cada clase
-const NOMBRE_CLASE := {"deportivo": "deportivos", "todoterreno": "camionetas", "formula": "fórmulas", "moto": "motos"}
+const NOMBRE_CLASE := {"deportivo": "deportivos", "todoterreno": "camionetas", "formula": "fórmulas",
+	"moto": "motos", "jet": "jets", "helicoptero": "helicópteros"}
 static var pinturas: Array = ["original"]    # pinturas compradas
 static var pintura_de := {}                  # id de auto -> id de pintura
 static var niveles_mejora := {}              # "auto/mejora" -> 0 a 3
@@ -302,6 +359,8 @@ static func cargar_progreso() -> void:
 	pinturas = archivo.get_value("tienda", "pinturas", ["original"])
 	pintura_de = archivo.get_value("tienda", "pintura_de", {})
 	niveles_mejora = archivo.get_value("tienda", "mejoras", {})
+	estelas = archivo.get_value("tienda", "estelas", ["azul"])
+	estela = archivo.get_value("tienda", "estela", "azul")
 	var guardados: Dictionary = archivo.get_value("tienda", "auto_de", {})
 	auto_de = AUTO_INICIAL.duplicate()
 	for clase in auto_de:
@@ -324,6 +383,8 @@ static func guardar_progreso() -> void:
 	archivo.set_value("tienda", "pinturas", pinturas)
 	archivo.set_value("tienda", "pintura_de", pintura_de)
 	archivo.set_value("tienda", "mejoras", niveles_mejora)
+	archivo.set_value("tienda", "estelas", estelas)
+	archivo.set_value("tienda", "estela", estela)
 	archivo.set_value("tienda", "auto_de", auto_de)
 	var error := archivo.save(ruta_progreso)
 	if error != OK:
@@ -364,6 +425,32 @@ static func usar_pintura(i: int, p: int) -> void:
 	if id in pinturas:
 		pintura_de[AUTOS[i].id] = id
 	guardar_progreso()
+
+
+# Índices de MEJORAS que le sirven a ese vehículo.
+static func mejoras_de(i: int) -> Array[int]:
+	var lista: Array[int] = []
+	for m in MEJORAS.size():
+		if AUTOS[i].clase in MEJORAS[m].get("clases", [AUTOS[i].clase]):
+			lista.append(m)
+	return lista
+
+
+# Compra la estela si hace falta y la pone.
+static func usar_estela(p: int) -> void:
+	var id: String = ESTELAS[p].id
+	if not id in estelas and _pagar(ESTELAS[p].precio):
+		estelas.append(id)
+	if id in estelas:
+		estela = id
+	guardar_progreso()
+
+
+static func color_estela() -> Color:
+	for e in ESTELAS:
+		if e.id == estela:
+			return e.color
+	return ESTELAS[0].color
 
 
 static func color_de(i: int) -> Color:
