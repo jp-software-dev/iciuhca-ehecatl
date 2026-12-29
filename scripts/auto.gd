@@ -21,6 +21,7 @@ var puntos_drift := 0.0
 var derrapando := false
 var nitro := 0.5            # de 0 a 1; se recarga solo y más rápido al derrapar
 var usando_nitro := false
+var agotado := false        # tanque vacío: espera a que se recupere
 var _subida := 0.0          # velocidad vertical al ir subiendo una rampa
 # Donde aparece el auto al presionar R.
 var reaparicion := Transform3D(Basis(), Vector3(0, 1, 0))
@@ -34,7 +35,12 @@ func _physics_process(delta: float) -> void:
 
 	# Nitro: Shift o N (jugador 2: Ctrl derecho o punto).
 	var pide_nitro := _tecla([KEY_SHIFT, KEY_N], [KEY_CTRL, KEY_PERIOD]) or _tocando("tactil_nitro")
-	usando_nitro = pide_nitro and avanzar > 0.0 and nitro > 0.0
+	# Si el tanque se vacía hay que dejar que junte algo antes de usarlo otra vez.
+	if nitro <= 0.0:
+		agotado = true
+	elif nitro >= 0.25:
+		agotado = false
+	usando_nitro = pide_nitro and avanzar > 0.0 and not agotado
 	if usando_nitro:
 		nitro -= gasto_nitro * delta
 	else:

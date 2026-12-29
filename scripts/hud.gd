@@ -60,6 +60,7 @@ func _vestir(etiqueta: Label, tamano: int) -> void:
 func _process(_delta: float) -> void:
 	text = "%d km/h" % int(Vector2(auto.velocity.x, auto.velocity.z).length() * 3.6)
 	_nitro.value = auto.nitro
+	_nitro.modulate = Color(1.0, 0.35, 0.3) if auto.agotado else Color.WHITE
 	_drift.text = "Drift %d" % int(auto.puntos_drift) if auto.derrapando else ""
 	if _tiempos:
 		_tiempos.text = "Tiempo  %s\nÚltima  %s\nMejor  %s" % [

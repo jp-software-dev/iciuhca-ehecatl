@@ -45,7 +45,7 @@ func avanzar(delta: float, otros: Array) -> void:
 		return
 	# Lee la pista por delante: frena justo a tiempo para cada curva.
 	# Si va muy adelante afloja un poco y si va atrás aprieta (carreras cerradas).
-	var tope := velocidad_maxima * clampf(1.0 - ventaja * 0.0012, 0.94, 1.07)
+	var tope := velocidad_maxima * clampf(1.0 - ventaja * 0.0012, 0.94, 1.03)
 	var meta := tope
 	var curva := 0.0   # hacia qué lado gira la próxima curva
 	for lejos: float in [4.0, 12.0, 22.0, 34.0]:

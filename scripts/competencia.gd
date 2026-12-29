@@ -49,17 +49,16 @@ func preparar(pista: Node3D) -> void:
 	_anterior = _trazado.s_de(Vector2(_auto.position.x, _auto.position.z))
 	_s_jugador = _anterior - _trazado.largo if _anterior > _trazado.largo / 2.0 else _anterior
 
-	# Dificultad: sube poco a poco y se queda en el máximo desde el nivel 56.
-	var base := minf(27.0 + Datos.nivel_actual * 0.2, 35.0)
-	var clase: String = Datos.AUTOS[Datos.auto].clase
-	# Cada clase corre distinto.
-	base *= {"deportivo": 1.0, "todoterreno": 0.92, "formula": 1.12, "moto": 1.03}[clase]
+	# Los rivales corren como tu vehículo de fábrica: un poco menos al principio
+	# y apenas más desde el nivel 41. Tus mejoras y el nitro hacen la diferencia.
+	var fabrica: float = Datos.AUTOS[Datos.auto].ajustes.get("velocidad_maxima", 30.0)
+	var base := fabrica * lerpf(0.9, 1.02, clampf(Datos.nivel_actual / 40.0, 0.0, 1.0))
 	for i in PARRILLA.size():
 		var rival := _crear_rival(Datos.AUTOS[Datos.auto].tipo, COLORES[i])   # mismo tipo que el tuyo
 		# El primero es el más hábil; todos mejoran al subir de nivel.
 		rival.nombre = NOMBRES[i]
 		rival.habilidad = clampf(0.9 - i * 0.14 + Datos.nivel_actual * 0.01, 0.0, 1.0)
-		rival.velocidad_maxima = base * (1.06 - i * 0.03)
+		rival.velocidad_maxima = base * (1.02 - i * 0.03)
 		pista.add_child(rival)
 		rival.atajo = Datos.pista.atajo
 		rival.iniciar(PARRILLA[i])

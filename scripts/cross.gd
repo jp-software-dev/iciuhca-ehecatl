@@ -25,6 +25,10 @@ class Vehiculo extends CharacterBody3D:
 	var vuelta := 0.0       # giro acumulado en el aire
 	var caido := 0.0
 	var nitro := 1.0
+	var agotado := false
+	var turbo := false       # nitro encendido en este momento
+	var salto_nitro := false # despegó con nitro
+	var alto := 0.0          # máxima altura del salto
 	var llegada := 0.0
 	var nombre := ""
 	var ruedas: Array = []
@@ -41,6 +45,9 @@ var tiempo := -3.0
 var aceleracion := 18.0
 var manejo := 2.2
 var gasto_nitro := 0.3
+var frenado := 30.0
+var recarga := 0.05
+var giro_derrape := 1.4
 
 
 func _ready() -> void:
@@ -54,7 +61,8 @@ func _ready() -> void:
 	_crear_adornos()
 
 	var i: int = Datos.auto_de[Datos.modo_cross]
-	var ajustes := {"velocidad_maxima": 30.0, "aceleracion": 18.0, "giro": 2.2, "gasto_nitro": 0.3}
+	var ajustes := {"velocidad_maxima": 30.0, "aceleracion": 18.0, "giro": 2.2, "gasto_nitro": 0.3,
+		"agarre": 8.0, "frenado": 30.0, "recarga_nitro": 0.05, "giro_derrape": 1.4}
 	for p in Datos.AUTOS[i].ajustes:
 		ajustes[p] = Datos.AUTOS[i].ajustes[p]
 	for m in Datos.mejoras_de(i):
@@ -62,7 +70,11 @@ func _ready() -> void:
 		if ajustes.has(mejora.propiedad):
 			ajustes[mejora.propiedad] += mejora.extra * Datos.nivel_mejora(i, m)
 	aceleracion = ajustes.aceleracion
-	manejo = ajustes.giro
+	# Las llantas ayudan a moverse de lado.
+	manejo = ajustes.giro + (ajustes.agarre - 8.0) * 0.06
+	frenado = ajustes.frenado
+	recarga = ajustes.recarga_nitro
+	giro_derrape = ajustes.giro_derrape
 	gasto_nitro = ajustes.gasto_nitro * 0.75
 
 	jugador = _crear_vehiculo(Datos.AUTOS[i].tipo, Datos.color_de(i), -2.0, Datos.variante(i))
@@ -72,7 +84,8 @@ func _ready() -> void:
 	var colores := [Color(0.1, 0.45, 0.95), Color(0.95, 0.4, 0.05), Color(0.6, 0.15, 0.75)]
 	for k in 3:
 		var rival := _crear_vehiculo(Datos.AUTOS[i].tipo, colores[k], [2.0, -5.0, 5.0][k])
-		rival.velocidad_maxima = jugador.velocidad_maxima * (1.07 - k * 0.04)
+		# Como tu vehículo de fábrica, un poco menos: se ganan con nitro y mejoras.
+		rival.velocidad_maxima = Datos.AUTOS[i].ajustes.get("velocidad_maxima", 30.0) * (0.98 - k * 0.04)
 		rival.nombre = NOMBRES[k]
 		rivales.append(rival)
 
@@ -224,11 +237,11 @@ func _physics_process(delta: float) -> void:
 		var r := rivales[k]
 		# Si va muy adelante afloja un poco; si va atrás, aprieta.
 		var meta := sin(tiempo * 0.6 + k * 2.0) * 4.0
-		var quiere := r.rapidez < r.velocidad_maxima * clampf(1.0 - (r.s - jugador.s) * 0.0015, 0.93, 1.1)
+		var quiere := r.rapidez < r.velocidad_maxima * clampf(1.0 - (r.s - jugador.s) * 0.0015, 0.95, 1.04)
 		_mover(r, delta, quiere, false, clampf(meta - r.x, -1.0, 1.0), false, false, false)
 
 	_seguir(delta)
-	var turbo := _pulsa([KEY_SHIFT, KEY_N], "tactil_nitro") and jugador.nitro > 0.0 and not terminado
+	var turbo := jugador.turbo and not terminado
 	for llama in _llamas:
 		llama.visible = turbo
 		llama.scale.z = randf_range(0.7, 1.3)
@@ -250,17 +263,22 @@ func _mover(v: Vehiculo, delta: float, gas: bool, freno: bool, lado: float, piru
 		lado = 0.0
 	var pendiente := (suelo(v.s + 0.5) - suelo(v.s - 0.5))
 	var tope := v.velocidad_maxima
-	if turbo and v.nitro > 0.0 and gas:
-		tope *= 1.3
+	if v.nitro <= 0.0:
+		v.agotado = true
+	elif v.nitro >= 0.25:
+		v.agotado = false
+	v.turbo = turbo and gas and not v.agotado
+	if v.turbo:
+		tope *= 1.35
 		v.nitro = maxf(v.nitro - gasto_nitro * delta, 0.0)
 	else:
-		v.nitro = minf(v.nitro + 0.05 * delta, 1.0)
+		v.nitro = minf(v.nitro + recarga * delta, 1.0)
 	if not v.en_aire:
-		var empuje := aceleracion * (1.8 if turbo and v.nitro > 0.0 else 1.0)
+		var empuje := aceleracion * (1.8 if v.turbo else 1.0)
 		if gas:
 			v.rapidez = move_toward(v.rapidez, tope, empuje * delta)
 		elif freno:
-			v.rapidez = move_toward(v.rapidez, 0.0, 30.0 * delta)
+			v.rapidez = move_toward(v.rapidez, 0.0, frenado * delta)
 		else:
 			v.rapidez = move_toward(v.rapidez, 0.0, 6.0 * delta)
 		# Cuesta arriba frena, cuesta abajo empuja (menos en 4x4).
@@ -268,7 +286,7 @@ func _mover(v: Vehiculo, delta: float, gas: bool, freno: bool, lado: float, piru
 		v.derrapando = pirueta and not moto and v.rapidez > 10.0
 		if v.derrapando:
 			v.rapidez = move_toward(v.rapidez, 0.0, 12.0 * delta)
-	var giro := manejo * (1.6 if v.derrapando else 1.0)
+	var giro := manejo * (giro_derrape + 0.2 if v.derrapando else 1.0)
 	v.x += lado * giro * 4.5 * clampf(v.rapidez / 12.0, 0.0, 1.0) * delta * (0.4 if v.en_aire else 1.0)
 	if absf(v.x) > MEDIO_ANCHO - 1.0:
 		v.x = clampf(v.x, -(MEDIO_ANCHO - 1.0), MEDIO_ANCHO - 1.0)
@@ -285,6 +303,9 @@ func _mover(v: Vehiculo, delta: float, gas: bool, freno: bool, lado: float, piru
 			v.en_aire = true
 			v.tiempo_aire = 0.0
 			v.vuelta = 0.0
+			v.alto = 0.0
+			v.salto_nitro = v.turbo
+		v.alto = maxf(v.alto, altura - piso)
 		v.tiempo_aire += delta
 		v.altura = altura
 		v.vy = vy
@@ -327,9 +348,13 @@ func _aterrizar(v: Vehiculo, angulo: float, es_jugador: bool) -> void:
 			_avisar("¡Caída!")
 	elif es_jugador and v.tiempo_aire > 0.45:
 		var giros := roundi(v.vuelta / TAU)
-		var ganados := int(v.tiempo_aire * 100.0) + giros * 500
+		# Más largo y más alto vale más; con nitro, el doble.
+		var ganados := int((v.tiempo_aire * 100.0 + v.alto * 80.0) * (2.0 if v.salto_nitro else 1.0)) + giros * 500
 		puntos += ganados
-		_avisar(("¡%d vuelta%s!  +%d" % [giros, "" if giros == 1 else "s", ganados]) if giros > 0 else "¡Salto!  +%d" % ganados, 1.2)
+		var nombre := "¡Salto con nitro x2!" if v.salto_nitro else ("¡Gran salto!" if v.alto > 2.5 else "¡Salto!")
+		if giros > 0:
+			nombre = "¡%d vuelta%s!" % [giros, "" if giros == 1 else "s"]
+		_avisar("%s  +%d" % [nombre, ganados], 1.2)
 	v.cabeceo = angulo
 
 
