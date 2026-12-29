@@ -1,0 +1,148 @@
+extends Node
+
+# Carrera contra rivales: parrilla, cuenta regresiva, posiciones y premio.
+const Datos := preload("res://scripts/datos.gd")
+const Trazado := preload("res://scripts/trazado.gd")
+const Modelos := preload("res://scripts/modelos.gd")
+const TIPOS: Array[String] = ["pista", "calle", "todoterreno", "pista", "calle"]
+const Rival := preload("res://scripts/rival.gd")
+
+const COLORES: Array[Color] = [
+	Color(0.1, 0.6, 0.25), Color(0.55, 0.2, 0.7), Color(0.95, 0.95, 0.95),
+	Color(0.05, 0.75, 0.8), Color(0.95, 0.4, 0.6),
+]
+# Parrilla (x, z). El jugador sale al final.
+const PARRILLA: Array[Vector2] = [
+	Vector2(-3.5, 0), Vector2(3.5, 0), Vector2(-3.5, 7), Vector2(3.5, 7), Vector2(-3.5, 14),
+]
+const SALIDA_JUGADOR := Vector3(3.5, 1, 14)
+
+signal termino(lugar: int, premio: int, copa: String)
+
+var vueltas := 2
+var rivales: Array = []
+var lugar := 1
+var tiempo := -3.0   # negativo = cuenta regresiva
+var acabada := false
+
+var _auto: CharacterBody3D
+var _trazado
+var _circuito: Node3D
+var _s_jugador := 0.0
+var _anterior := 0.0
+var _cartel: Label
+var _aviso: Label
+
+
+func preparar(pista: Node3D) -> void:
+	_auto = pista.get_node("Auto")
+	_circuito = pista.get_node("Ciudad")
+	_trazado = Trazado.new(_circuito.linea_central())
+	@warning_ignore("integer_division")
+	vueltas = 2 + Datos.nivel_actual % Datos.NIVELES_POR_PAISAJE / 5   # niveles 6-10: 3 vueltas
+
+	_auto.position = SALIDA_JUGADOR
+	_auto.set_physics_process(false)
+	_anterior = _trazado.s_de(Vector2(_auto.position.x, _auto.position.z))
+	_s_jugador = _anterior - _trazado.largo if _anterior > _trazado.largo / 2.0 else _anterior
+
+	# Dificultad: sube poco a poco y se queda en el máximo desde el nivel 56.
+	var base := minf(19.0 + Datos.nivel_actual * 0.2, 30.0)
+	for i in PARRILLA.size():
+		var rival := _crear_rival(TIPOS[i], COLORES[i])
+		rival.velocidad_maxima = base * (1.04 - i * 0.025)
+		pista.add_child(rival)
+		rival.iniciar(PARRILLA[i])
+		rivales.append(rival)
+	_crear_letreros()
+
+
+func _crear_rival(tipo: String, color: Color) -> AnimatableBody3D:
+	var rival: AnimatableBody3D = Rival.new()
+	rival.trazado = _trazado
+	rival.circuito = _circuito
+	rival.sync_to_physics = false
+	var pintura := StandardMaterial3D.new()
+	pintura.albedo_color = color
+	for parte in _auto.get_children():
+		if parte is CollisionShape3D:
+			rival.add_child(parte.duplicate())
+	Modelos.armar(rival, tipo, pintura)
+	return rival
+
+
+func _physics_process(delta: float) -> void:
+	tiempo += delta
+	_aviso.text = str(ceili(-tiempo)) if tiempo < 0.0 else ("¡YA!" if tiempo < 1.0 else "")
+	if tiempo < 0.0:
+		return
+	if not acabada:
+		_auto.set_physics_process(true)
+
+	var actual: float = _trazado.s_de(Vector2(_auto.position.x, _auto.position.z))
+	_s_jugador += wrapf(actual - _anterior, -_trazado.largo / 2.0, _trazado.largo / 2.0)
+	_anterior = actual
+
+	# R devuelve el auto a la calle donde va, no a la salida.
+	var p: Vector2 = _trazado.punto(_s_jugador)
+	var d: Vector2 = _trazado.tangente(_s_jugador)
+	_auto.reaparicion = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)), Vector3(p.x, 1, p.y))
+
+	var lado := (Vector2(_auto.position.x, _auto.position.z) - p).dot(d.orthogonal())
+	var rapidez_jugador := Vector2(_auto.velocity.x, _auto.velocity.z).length()
+	var todos := [[_s_jugador, lado, rapidez_jugador]]
+	for rival in rivales:
+		todos.append([rival.s, rival.carril, rival.rapidez])
+
+	var meta: float = vueltas * _trazado.largo
+	lugar = 1
+	for i in rivales.size():
+		var rival = rivales[i]
+		var otros := todos.duplicate()
+		otros.remove_at(i + 1)
+		rival.avanzar(delta, otros)
+		if rival.terminado == 0.0 and rival.s >= meta:
+			rival.terminado = tiempo
+		if rival.terminado > 0.0 or rival.s > _s_jugador:
+			lugar += 1
+
+	var vuelta := clampi(int(_s_jugador / _trazado.largo) + 1, 1, vueltas)
+	_cartel.text = "Nivel %d  ·  Lugar %d/%d  ·  Vuelta %d/%d" % [
+		Datos.nivel_actual + 1, lugar, rivales.size() + 1, vuelta, vueltas]
+
+	if not acabada and _s_jugador >= meta:
+		_terminar()
+
+
+func _terminar() -> void:
+	acabada = true
+	var premio: int = Datos.PREMIOS[lugar - 1]
+	Datos.monedas += premio
+	# Para avanzar hay que quedar entre los 3 primeros.
+	var copa := ""
+	if lugar <= 3 and Datos.nivel_actual == Datos.nivel:
+		copa = Datos.avanzar_nivel(lugar)
+	Datos.guardar_progreso()
+	termino.emit(lugar, premio, copa)
+
+
+func _crear_letreros() -> void:
+	var capa := CanvasLayer.new()
+	add_child(capa)
+	_cartel = _letrero(capa, 24)
+	_cartel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_cartel.offset_top = 64
+	_aviso = _letrero(capa, 110)
+	_aviso.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _letrero(padre: Node, tamano: int) -> Label:
+	var etiqueta := Label.new()
+	etiqueta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	etiqueta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	etiqueta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	etiqueta.add_theme_font_size_override("font_size", tamano)
+	etiqueta.add_theme_color_override("font_outline_color", Color.BLACK)
+	etiqueta.add_theme_constant_override("outline_size", 8)
+	padre.add_child(etiqueta)
+	return etiqueta
