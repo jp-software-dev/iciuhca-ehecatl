@@ -33,15 +33,14 @@ var _trazado
 var _circuito: Node3D
 var _s_jugador := 0.0
 var _anterior := 0.0
-var _cartel: Label
-var _detalle: Label
-var _tabla: Label
+var detalle := ""
 var _aviso: Label
 var _numero := ""
 var _huellas: MultiMeshInstance3D   # solo cuando hay nieve
 
 
 func preparar(pista: Node3D) -> void:
+	add_to_group("competencia")
 	_auto = pista.get_node("Auto")
 	_circuito = pista.get_node("Ciudad")
 	_trazado = Trazado.new(_circuito.linea_central())
@@ -62,7 +61,9 @@ func preparar(pista: Node3D) -> void:
 		rival.habilidad = 1.0 if rival.fuerte else clampf(randf_range(0.2, 0.7) + Datos.nivel_actual * 0.008, 0.0, 0.9)
 		rival.velocidad_maxima = tuya * factores[i][0]
 		# Cada quien se anima distinto a usar el atajo.
-		rival.probabilidad_atajo = 0.45 if rival.fuerte else randf_range(0.08, 0.3)
+		rival.probabilidad_atajo = 0.25 if rival.fuerte else randf_range(0.03, 0.15)
+		# No todos se animan a usar el nitro.
+		rival.usa_nitro = rival.fuerte or randf() < 0.35
 		if Datos.HORARIOS[Datos.horario].noche:
 			Efectos.haces(rival)
 		pista.add_child(rival)
@@ -137,10 +138,7 @@ func _physics_process(delta: float) -> void:
 			lugar += 1
 
 	var vuelta := clampi(int(_s_jugador / _trazado.largo) + 1, 1, vueltas)
-	_cartel.text = "%d.°" % lugar
-	_detalle.text = "Vuelta %d/%d  ·  Nivel %d" % [vuelta, vueltas, Datos.nivel_actual + 1]
-
-	_tabla.text = tabla()
+	detalle = "Vuelta %d/%d  ·  Nivel %d  ·  Copa %d" % [vuelta, vueltas, Datos.nivel_actual + 1, Datos.copa_de(Datos.nivel_actual)]
 
 	if _huellas:
 		for auto: Node3D in [_auto] + rivales:
@@ -170,20 +168,20 @@ func tabla() -> String:
 	var corredores := []
 	for rival in rivales:
 		corredores.append([rival.nombre, rival.s, rival.terminado])
-	corredores.append([Datos.nombre if Datos.nombre else "TÚ", _s_jugador, tiempo if acabada else 0.0])
+	corredores.append([Datos.nombre if Datos.nombre else "TÚ", _s_jugador, tiempo if acabada else 0.0, true])
 	corredores.sort_custom(func(a, b):
 		if (a[2] > 0.0) != (b[2] > 0.0):
 			return a[2] > 0.0
 		return a[2] < b[2] if a[2] > 0.0 else a[1] > b[1])
 	var texto := ""
 	for i in corredores.size():
-		texto += "%d.  %s\n" % [i + 1, corredores[i][0]]
+		texto += "%d.  %s%s\n" % [i + 1, corredores[i][0], "  ◄" if corredores[i].size() > 3 else ""]
 	return texto.strip_edges()
 
 
 func _terminar() -> void:
 	acabada = true
-	var premio: int = Datos.PREMIOS[lugar - 1]
+	var premio: int = Datos.PREMIOS[lugar - 1] + Datos.nivel_actual * 4
 	Datos.monedas += premio
 	if lugar <= 3:
 		Datos.trofeos[lugar - 1] += 1
@@ -198,21 +196,6 @@ func _terminar() -> void:
 func _crear_letreros() -> void:
 	var capa := CanvasLayer.new()
 	add_child(capa)
-	_cartel = _letrero(capa, 52)
-	_cartel.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_cartel.position = Vector2(20, 8)
-	_detalle = _letrero(capa, 18)
-	_detalle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_detalle.position = Vector2(22, 74)
-	# La lista va chica y tenue bajo los tiempos, para no tapar la pista.
-	_tabla = _letrero(capa, 15)
-	_tabla.modulate.a = 0.8
-	_tabla.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_tabla.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_tabla.offset_left = -200
-	_tabla.offset_right = -16
-	_tabla.offset_top = 140
-	_tabla.offset_bottom = 300
 	_aviso = _letrero(capa, 110)
 	_aviso.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 

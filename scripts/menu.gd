@@ -4,6 +4,8 @@ extends Control
 const Datos := preload("res://scripts/datos.gd")
 const Modelos := preload("res://scripts/modelos.gd")
 const Portada := preload("res://scripts/portada.gd")
+const Configuracion := preload("res://scripts/configuracion.gd")
+const Icono := preload("res://scripts/icono.gd")
 const PISTA := "res://escenas/pista.tscn"
 const TIENDA := "res://escenas/tienda.tscn"
 const AIRE := "res://escenas/aire.tscn"
@@ -29,56 +31,65 @@ func _ready() -> void:
 	var portada := Portada.new()
 	add_child(portada)
 
-	# Arriba: tienda a la izquierda, progreso al centro y salir a la derecha.
+	# Arriba: tienda a la izquierda; configuración y salir, solo iconos, a la derecha.
 	var barra := _barra(self)
-	var tienda := _boton("TIENDA", Vector2(170, 52))
+	barra.mouse_filter = MOUSE_FILTER_IGNORE
+	var tienda := _boton("TIENDA", Vector2(204, 52))
 	tienda.name = "Tienda"
-	_pintar(tienda, Color(0.05, 0.08, 0.16, 0.85))
+	_pintar(tienda, Color(0.93, 0.45, 0.04, 0.95))
 	tienda.pressed.connect(_ir_tienda.bind("vehiculos"))
 	barra.add_child(tienda)
-	var marcador := _texto("Monedas: %d     Trofeos: %d oro · %d plata · %d bronce     Copas: %d" % [
-		Datos.monedas, Datos.trofeos[0], Datos.trofeos[1], Datos.trofeos[2], Datos.copas[0] + Datos.copas[1] + Datos.copas[2]], 19, Color.WHITE)
-	marcador.size_flags_horizontal = SIZE_EXPAND_FILL
-	marcador.add_theme_color_override("font_outline_color", Color.BLACK)
-	marcador.add_theme_constant_override("outline_size", 6)
-	barra.add_child(marcador)
+	var hueco := Control.new()
+	hueco.mouse_filter = MOUSE_FILTER_IGNORE
+	hueco.size_flags_horizontal = SIZE_EXPAND_FILL
+	barra.add_child(hueco)
+	var ajustes := _redondo(barra, "Configuracion", "tuerca", "Configuración")
+	ajustes.pressed.connect(func(): add_child(Configuracion.new()))
 	# En navegador y iPhone las apps no se cierran desde un botón.
 	if not (OS.has_feature("web") or OS.has_feature("ios")):
-		var salir := _boton("Salir  ✕", Vector2(130, 52))
-		salir.name = "Salir"
-		_pintar(salir, Color(0.05, 0.08, 0.16, 0.85))
+		var salir := _redondo(barra, "Salir", "cerrar", "Salir del juego")
 		salir.pressed.connect(func(): get_tree().quit())
-		barra.add_child(salir)
+	_progreso()
 
-	var tarjeta := PanelContainer.new()
-	var estilo := _caja_estilo(Color(0.04, 0.06, 0.13, 0.82))
-	estilo.set_content_margin_all(18)
-	tarjeta.add_theme_stylebox_override("panel", estilo)
-	tarjeta.position = Vector2(28, 84)
-	add_child(tarjeta)
-	var columna := VBoxContainer.new()
-	columna.add_theme_constant_override("separation", 12)
-	tarjeta.add_child(columna)
-	columna.add_child(_texto("ICIUHCA EHÉCATL", 50, NARANJA))
-	columna.add_child(_texto("VIENTO VELOZ", 18, CELESTE))
+	# Nombre del juego arriba y al centro; en medio se ve tu vehículo.
+	var cabecera := VBoxContainer.new()
+	cabecera.mouse_filter = MOUSE_FILTER_IGNORE
+	cabecera.add_theme_constant_override("separation", 4)
+	add_child(cabecera)
+	cabecera.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
+	cabecera.offset_top = 72
+	for dato in [["ICIUHCA EHÉCATL", 60, NARANJA], ["VIENTO VELOZ", 22, CELESTE]]:
+		var letrero := _texto(dato[0], dato[1], dato[2])
+		letrero.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.08))
+		letrero.add_theme_constant_override("outline_size", 10)
+		cabecera.add_child(letrero)
 	var nombre := LineEdit.new()
 	nombre.name = "Nombre"
 	nombre.placeholder_text = "Escribe tu nombre"
 	nombre.text = Datos.nombre
 	nombre.max_length = 14
 	nombre.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nombre.custom_minimum_size = Vector2(260, 36)
+	nombre.custom_minimum_size = Vector2(280, 38)
 	nombre.size_flags_horizontal = SIZE_SHRINK_CENTER
 	nombre.text_changed.connect(func(escrito: String):
 		Datos.nombre = escrito.strip_edges()
 		Datos.guardar_progreso())
-	columna.add_child(nombre)
+	cabecera.add_child(nombre)
+
+	var columna := VBoxContainer.new()
+	columna.add_theme_constant_override("separation", 10)
+	columna.alignment = BoxContainer.ALIGNMENT_END
+	columna.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(columna)
+	columna.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	columna.offset_bottom = -18
 
 	# La pista, el horario y la clase de vehículo los pone el juego.
 	var n := Datos.nivel
 	var carrera := _boton("CARRERA  ·  Nivel %d  ·  Copa %d\n%s  ·  Solo %s" % [
 		n + 1, Datos.copa_de(n), Datos.PAISAJES[Datos.paisaje_de(n)].nombre,
-		Datos.NOMBRE_CLASE[Datos.clase_de(n)]], Vector2(564, 90))
+		Datos.NOMBRE_CLASE[Datos.clase_de(n)]], Vector2(600, 84))
+	carrera.size_flags_horizontal = SIZE_SHRINK_CENTER
 	carrera.name = "Carrera"
 	_pintar(carrera, Color(0.93, 0.45, 0.04))
 	carrera.pressed.connect(func():
@@ -87,59 +98,28 @@ func _ready() -> void:
 	columna.add_child(carrera)
 	carrera.grab_focus.call_deferred()
 
-	var tarjetas := GridContainer.new()
-	tarjetas.columns = 3
-	tarjetas.add_theme_constant_override("h_separation", 9)
-	tarjetas.add_theme_constant_override("v_separation", 9)
+	var tarjetas := HBoxContainer.new()
+	tarjetas.alignment = BoxContainer.ALIGNMENT_CENTER
+	tarjetas.add_theme_constant_override("separation", 10)
+	tarjetas.mouse_filter = MOUSE_FILTER_IGNORE
 	columna.add_child(tarjetas)
-	_tarjeta(tarjetas, "Garaje", "GARAJE\nMejora tus vehículos", _ir_tienda.bind("mejoras"))
-	_tarjeta(tarjetas, "Jets", "JETS\nNivel %d" % (Datos.nivel_aire + 1), _ir_aire.bind("jet"))
-	_tarjeta(tarjetas, "Helicopteros", "HELICÓPTEROS\nAsalta la base", _ir_aire.bind("helicoptero"))
-	_tarjeta(tarjetas, "Motocross", "MOTOCROSS\nSaltos y piruetas", _ir_cross.bind("moto"))
-	_tarjeta(tarjetas, "Montana", "MONTAÑA 4x4\nTerracería", _ir_cross.bind("todoterreno"))
+	_tarjeta(tarjetas, "Garaje", "GARAJE", "Mejora los tuyos", Datos.puesto, _ir_tienda.bind("mejoras"))
+	_tarjeta(tarjetas, "Jets", "JETS", "Nivel %d" % (Datos.nivel_aire + 1), Datos.auto_de.jet, _ir_aire.bind("jet"))
+	_tarjeta(tarjetas, "Helicopteros", "HELICÓPTEROS", "Nivel %d" % (Datos.nivel_heli + 1), Datos.auto_de.helicoptero,
+		_ir_aire.bind("helicoptero"))
+	_tarjeta(tarjetas, "Motocross", "MOTOCROSS", "Nivel %d" % (Datos.nivel_moto + 1), Datos.auto_de.moto, _ir_cross.bind("moto"))
+	_tarjeta(tarjetas, "Montana", "MONTAÑA 4x4", "Nivel %d" % (Datos.nivel_4x4 + 1), Datos.auto_de.todoterreno,
+		_ir_cross.bind("todoterreno"))
 	# Pantalla dividida: solo con teclado, en computadora.
 	if not (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")):
-		_tarjeta(tarjetas, "Dividido", "2 JUGADORES\nPantalla dividida", func():
+		_tarjeta(tarjetas, "Dividido", "2 JUGADORES", "Pantalla dividida", Datos.auto_de.formula, func():
+			load("res://scripts/dividido.gd").elegidos = []
 			get_tree().change_scene_to_file(DIVIDIDO))
-
-	_mis_vehiculos(portada)
+	_giratorio = null   # las miniaturas no giran
 
 	# Entrada suave.
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.35)
-
-
-# Abajo a la derecha: el nombre del que se ve y flechas para recorrer los tuyos.
-func _mis_vehiculos(portada: Node3D) -> void:
-	var propios: Array[int] = []
-	for i in Datos.AUTOS.size():
-		if Datos.AUTOS[i].id in Datos.comprados:
-			propios.append(i)
-	var fila := HBoxContainer.new()
-	fila.add_theme_constant_override("separation", 10)
-	add_child(fila)
-	var letrero := _texto("", 22, Color.WHITE)
-	letrero.custom_minimum_size.x = 250
-	letrero.add_theme_color_override("font_outline_color", Color.BLACK)
-	letrero.add_theme_constant_override("outline_size", 7)
-	var actual := [maxi(propios.find(Datos.puesto), 0)]
-	var poner := func(paso: int):
-		actual[0] = posmod(actual[0] + paso, propios.size())
-		var i: int = propios[actual[0]]
-		letrero.text = "%s\n%d de %d tuyos" % [Datos.AUTOS[i].nombre, actual[0] + 1, propios.size()]
-		if paso != 0:
-			Datos.elegir_auto(i)
-			portada.mostrar(i)
-	for paso: int in [-1, 1]:
-		var flecha := _boton("‹" if paso < 0 else "›", Vector2(52, 52))
-		flecha.name = "Portada_%s" % ("antes" if paso < 0 else "despues")
-		_pintar(flecha, Color(0.05, 0.08, 0.16, 0.85))
-		flecha.pressed.connect(poner.bind(paso))
-		fila.add_child(flecha)
-		if paso < 0:
-			fila.add_child(letrero)
-	poner.call(0)
-	fila.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 22)
 
 
 func _process(delta: float) -> void:
@@ -162,12 +142,71 @@ func _ir_cross(clase: String) -> void:
 	get_tree().change_scene_to_file(CROSS)
 
 
-func _tarjeta(padre: Node, nombre: String, texto: String, accion: Callable) -> void:
-	var boton := _boton(texto, Vector2(182, 66))
+# Botón redondo con un icono.
+func _redondo(padre: Node, nombre: String, icono: String, ayuda: String) -> Button:
+	var boton := _boton("", Vector2(52, 52))
 	boton.name = nombre
-	boton.add_theme_font_size_override("font_size", 15)
+	boton.tooltip_text = ayuda
+	_pintar(boton, Color(0.05, 0.08, 0.16, 0.7))
+	var dibujo := Icono.new(icono)
+	dibujo.position = Vector2(13, 13)
+	boton.add_child(dibujo)
+	padre.add_child(boton)
+	return boton
+
+
+# Monedas, trofeos y copas en una columna a la izquierda, bajo la tienda.
+func _progreso() -> void:
+	var panel := PanelContainer.new()
+	var estilo := _caja_estilo(Color(0.04, 0.06, 0.13, 0.55))
+	estilo.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", estilo)
+	panel.mouse_filter = MOUSE_FILTER_IGNORE
+	panel.position = Vector2(18, 76)
+	panel.custom_minimum_size.x = 204
+	add_child(panel)
+	var lista := VBoxContainer.new()
+	lista.add_theme_constant_override("separation", 7)
+	panel.add_child(lista)
+	var copas: int = Datos.copas[0] + Datos.copas[1] + Datos.copas[2]
+	for dato in [["moneda", Color.WHITE, "Monedas", Datos.monedas], ["trofeo", Color(1.0, 0.8, 0.2), "Oro", Datos.trofeos[0]],
+			["trofeo", Color(0.8, 0.84, 0.9), "Plata", Datos.trofeos[1]], ["trofeo", Color(0.8, 0.52, 0.3), "Bronce", Datos.trofeos[2]],
+			["copa", NARANJA, "Copas", copas]]:
+		var fila := HBoxContainer.new()
+		fila.add_theme_constant_override("separation", 9)
+		lista.add_child(fila)
+		fila.add_child(Icono.new(dato[0], dato[1], 20.0))
+		var nombre := _texto(dato[2], 15, CELESTE)
+		nombre.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		nombre.size_flags_horizontal = SIZE_EXPAND_FILL
+		fila.add_child(nombre)
+		fila.add_child(_texto(str(dato[3]), 17, Color.WHITE))
+
+
+# Tarjeta de un modo: su vehículo en miniatura, el nombre y el nivel.
+func _tarjeta(padre: Node, nombre: String, titulo: String, detalle: String, vehiculo: int, accion: Callable) -> void:
+	var boton := _boton("", Vector2(178, 128))
+	boton.name = nombre
+	for estado in [["normal", 0.66], ["hover", 0.88], ["pressed", 0.95]]:
+		var caja := _caja_estilo(Color(0.05, 0.08, 0.17, estado[1]))
+		caja.border_width_bottom = 4
+		caja.border_color = NARANJA
+		boton.add_theme_stylebox_override(estado[0], caja)
 	boton.pressed.connect(accion)
 	padre.add_child(boton)
+	var columna := VBoxContainer.new()
+	columna.mouse_filter = MOUSE_FILTER_IGNORE
+	columna.add_theme_constant_override("separation", -2)
+	boton.add_child(columna)
+	columna.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var vista := _vista(vehiculo, Vector2i(178, 76), 0.9)
+	(vista.get_child(0) as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+	# En miniatura, el vehículo de cerca.
+	var camara: Camera3D = vista.get_child(0).find_children("*", "Camera3D", false, false)[0]
+	camara.fov = 30.0
+	columna.add_child(vista)
+	columna.add_child(_texto(titulo, 16, Color.WHITE))
+	columna.add_child(_texto(detalle, 13, CELESTE))
 
 
 # ---------- Piezas de interfaz ----------

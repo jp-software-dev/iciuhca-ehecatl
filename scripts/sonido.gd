@@ -8,6 +8,7 @@ extends Node
 @export var golpe_minimo := 4.0   # m/s perdidos de golpe para que suene
 
 const FRECUENCIA := 22050
+const Ajustes := preload("res://scripts/ajustes.gd")
 
 @onready var auto: CharacterBody3D = get_parent()
 
@@ -18,10 +19,14 @@ var _rapidez_antes := 0.0
 
 
 func _ready() -> void:
+	Ajustes.preparar()
 	_motor = _reproductor(_onda_motor(), true)
 	_derrape = _reproductor(_onda_derrape(), true)
 	_choque = _reproductor(_onda_choque(), false)
 	_derrape.volume_linear = 0.0
+	_motor.bus = "Motor"
+	_derrape.bus = "Efectos"
+	_choque.bus = "Efectos"
 	_motor.play()
 	_derrape.play()
 

@@ -19,15 +19,25 @@ uniform float orilla;
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 varying vec3 mundo;
 
-// Tres trenes de olas; se suman la altura y la pendiente.
+// Olas de Gerstner: cada tren empuja el agua hacia su cresta y la afila.
 void vertex() {
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec2 p = mundo.xz;
-	float a = p.x * 0.17 + TIME * 1.3;
-	float b = p.x * 0.06 + p.y * 0.12 + TIME * 0.9;
-	float c = p.x * 0.55 + p.y * 0.4 + TIME * 2.2;
-	VERTEX.y += sin(a) * 0.32 + sin(b) * 0.24 + sin(c) * 0.07;
-	NORMAL = normalize(vec3(-(cos(a) * 0.054 + cos(b) * 0.014 + cos(c) * 0.04), 1.0, -(cos(b) * 0.029 + cos(c) * 0.028)));
+	vec3 suma = vec3(0.0);
+	vec3 normal = vec3(0.0, 1.0, 0.0);
+	// x, y: dirección; z: número de onda; w: altura.
+	vec4 olas[3] = {vec4(1.0, 0.0, 0.17, 0.34), vec4(0.45, 0.89, 0.13, 0.24), vec4(0.81, 0.59, 0.68, 0.07)};
+	for (int i = 0; i < 3; i++) {
+		vec2 d = olas[i].xy;
+		float k = olas[i].z;
+		float a = olas[i].w;
+		float fase = dot(d, mundo.xz) * k + TIME * sqrt(9.8 * k);
+		suma.y += a * sin(fase);
+		suma.xz += d * a * 0.8 * cos(fase);
+		normal.xz -= d * k * a * cos(fase);
+		normal.y -= 0.8 * k * a * sin(fase);
+	}
+	VERTEX += suma;
+	NORMAL = normalize(normal);
 }
 
 void fragment() {
@@ -45,6 +55,8 @@ void fragment() {
 	ALBEDO = mix(color, vec3(0.95), espuma);
 	ROUGHNESS = mix(0.07, 0.9, espuma);
 	METALLIC = 0.35 * (1.0 - espuma);
+	// Transparente en lo bajo: se ve la arena del fondo.
+	ALPHA = clamp(mix(0.5, 0.97, fondo) + espuma, 0.0, 1.0);
 }"
 
 # Fachada con ventanas que dejan ver un cuarto detrás (mapeo de interiores).
@@ -179,6 +191,12 @@ static func suelo(tipo: String, color: Color, mojado := false) -> StandardMateri
 	m.normal_scale = 0.35 if mojado else 0.8
 	m.roughness = 0.12 if mojado else s[2]
 	m.metallic = 0.45 if mojado else 0.0
+	if tipo == "nieve":   # brillo de hielo y luz que se cuela en la nieve
+		m.clearcoat_enabled = true
+		m.clearcoat = 0.6
+		m.clearcoat_roughness = 0.15
+		m.backlight_enabled = true
+		m.backlight = Color(0.35, 0.45, 0.65)
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / s[1]

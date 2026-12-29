@@ -8,11 +8,14 @@ const Tactil := preload("res://scripts/tactil.gd")
 const Trofeo := preload("res://scripts/trofeo.gd")
 const Ambiente := preload("res://scripts/ambiente.gd")
 const Materiales := preload("res://scripts/materiales.gd")
+const Marcador := preload("res://scripts/marcador.gd")
+const Pausa := preload("res://scripts/pausa.gd")
 const MENU := "res://escenas/menu.tscn"
 
 var terminado := false
 var camara: Camera3D
-var _info: Label
+var _marcador: Control
+var _pausa: CanvasLayer
 var _aviso: Label
 var _capa: CanvasLayer
 var _quita_aviso := 0.0
@@ -82,20 +85,16 @@ static func cono(lados: int, punta := 0.0) -> CylinderMesh:
 func _crear_interfaz(letreros: Dictionary) -> void:
 	_capa = CanvasLayer.new()
 	add_child(_capa)
-	_info = _letrero(22)
-	_info.position = Vector2(20, 14)
+	_marcador = Marcador.new()
+	_capa.add_child(_marcador)
 	_aviso = _letrero(54)
 	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_aviso.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_aviso.offset_top = 120
 	_aviso.offset_bottom = 200
 
-	var salir := Button.new()
-	salir.text = "Menú (Esc)"
-	salir.focus_mode = Control.FOCUS_NONE
-	salir.pressed.connect(_salir)
-	_capa.add_child(salir)
-	salir.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
+	_pausa = Pausa.new()
+	add_child(_pausa)
 
 	var tactil := Tactil.new()
 	tactil.textos = letreros
@@ -130,10 +129,11 @@ func _pulsa(teclas: Array, accion: String) -> bool:
 
 
 # Pantalla final: paga las monedas y ofrece repetir.
-func _terminar(titulo: String, detalle: String, premio: int, lugar := 0) -> void:
+func _terminar(titulo: String, detalle: String, premio: int, lugar := 0, siguiente := "Otra vez") -> void:
 	if terminado:
 		return
 	terminado = true
+	_pausa.terminada = true
 	_aviso.text = ""
 	Datos.monedas += premio
 	if lugar >= 1 and lugar <= 3:
@@ -156,25 +156,15 @@ func _terminar(titulo: String, detalle: String, premio: int, lugar := 0) -> void
 	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	texto.add_theme_font_size_override("font_size", 34)
 	columna.add_child(texto)
-	for opcion in [["Otra vez", func(): get_tree().reload_current_scene()], ["Menú principal", _salir]]:
+	for opcion in [[siguiente, func(): get_tree().reload_current_scene()], ["Menú principal", _salir]]:
 		var boton := Button.new()
 		boton.text = opcion[0]
 		boton.custom_minimum_size = Vector2(320, 60)
 		boton.pressed.connect(opcion[1])
 		columna.add_child(boton)
-		if opcion[0] == "Otra vez":
+		if opcion[0] == siguiente:
 			boton.grab_focus.call_deferred()
 
 
 func _salir() -> void:
 	get_tree().change_scene_to_file(MENU)
-
-
-func _unhandled_input(evento: InputEvent) -> void:
-	if evento.is_action_pressed("ui_cancel"):
-		_salir()
-
-
-func _notification(que: int) -> void:
-	if que == NOTIFICATION_WM_GO_BACK_REQUEST:
-		_salir()

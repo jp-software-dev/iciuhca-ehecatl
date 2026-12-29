@@ -16,6 +16,7 @@ var en_atajo := false
 var nombre := ""
 var habilidad := 0.5     # 0 a 1: frena más tarde y traza mejor las curvas
 var fuerte := false      # el que en esta carrera sí puede ganarte
+var usa_nitro := true
 var ventaja := 0.0       # metros por delante del jugador (negativo = detrás)
 var nitro := 0.5
 var usando_nitro := false
@@ -62,7 +63,7 @@ func avanzar(delta: float, otros: Array) -> void:
 	_carril_meta = curva * 3.6 * habilidad if curva != 0.0 else _carril_casa
 
 	# Nitro solo en rectas.
-	usando_nitro = curva == 0.0 and nitro > (0.0 if usando_nitro else (0.3 if fuerte else 0.6))
+	usando_nitro = curva == 0.0 and usa_nitro and nitro > (0.0 if usando_nitro else (0.3 if fuerte else 0.6))
 	if usando_nitro:
 		nitro = maxf(nitro - 0.4 * delta, 0.0)
 		meta *= 1.18

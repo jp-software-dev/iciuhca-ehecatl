@@ -6,13 +6,14 @@ Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. 
 
 ## Qué tiene
 - **Carrera:** 5 rivales y copas de 10 niveles que no se acaban. Cada nivel sortea paisaje y clase de vehículo: todos corren con deportivos o con camionetas.
-- **Pistas:** se generan por código; cada nivel tiene la suya y crece poco a poco.
+- **Pistas:** se generan por código; cada carrera estrena una y se alargan con el nivel.
 - **Contrarreloj:** prueba cualquier vehículo desde la tienda.
 - **10 paisajes:** Ciudad, Nieve, Desierto, Costa, Bosque, Montaña, Selva, Cañón, Volcán y Autódromo, con día, atardecer o noche al azar.
 - **Tienda y garaje:** 60 vehículos (10 por clase), mejoras, pinturas y estelas de nitro.
 - **Aire:** escuadrón de cinco jets o helicópteros contra cazas, artillería y una base; metralleta y misiles.
-- **Motocross y montaña 4x4:** terracería con relieve, saltos y piruetas.
-- **Dos jugadores:** pantalla dividida en PC (WASD contra flechas).
+- **Motocross y montaña 4x4:** niveles con paisaje al azar, relieve, saltos y piruetas; se sube quedando entre los dos primeros.
+- **Dos jugadores:** pantalla dividida en PC (WASD contra flechas); cada quien elige su vehículo de tierra.
+- **Pausa en todos los modos:** continuar, reiniciar, configuración y menú principal.
 - **Premios:** tu nombre en las listas, trofeos por carrera y monedas.
 - **En pista:** derrape, nitro y atajos.
 
@@ -21,6 +22,7 @@ Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. 
 |---|---|
 | Motor | Godot 4.8 (versión estándar) |
 | Lenguaje | GDScript |
+| Música | Propia, compuesta por código (`herramientas/musica/componer.py`) |
 | Renderizador | Forward+ en computadora, Compatibilidad en celular y web |
 | Física | Jolt Physics |
 | Gráficos y sonido | Generados por código |
