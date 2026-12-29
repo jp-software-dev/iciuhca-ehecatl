@@ -32,6 +32,7 @@ func _process(_delta: float) -> void:
 		_marcador.titulo = "%d.°" % carrera.lugar
 		_marcador.subtitulo = carrera.detalle
 		_marcador.lista = carrera.tabla().split("\n")
+		filas.append(["Pista", preload("res://scripts/datos.gd").pista.get("estilo", "")])
 	_marcador.filas = filas
 
 

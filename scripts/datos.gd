@@ -309,13 +309,18 @@ static var semilla_pista := 0
 
 
 static func generar_pista(numero: int, celdas: int) -> void:
-	semilla_pista = numero
-	pista = Pistas.generar(numero, celdas)
+	# Si un circuito sale sin atajo, se prueba con otro.
+	for intento in 12:
+		semilla_pista = numero + intento
+		pista = Pistas.generar(semilla_pista, celdas)
+		if not pista.atajo.is_empty():
+			break
 
 
 # Deja listo el paisaje y un horario al azar para el nivel que toca.
 static func preparar_carrera() -> void:
 	carrera = true
+	modo_motos = false
 	nivel_actual = nivel
 	# Pista nueva en cada carrera (también al repetir), más larga según el nivel.
 	@warning_ignore("integer_division")
@@ -326,9 +331,27 @@ static func preparar_carrera() -> void:
 	clima = clima_para(PAISAJES[paisaje].id)
 
 
+# Carrera de motos en asfalto, con sus propios niveles.
+static func preparar_motos() -> void:
+	carrera = true
+	modo_motos = true
+	nivel_actual = nivel_motopista
+	@warning_ignore("integer_division")
+	generar_pista(randi(), clampi(6 + nivel_motopista / 3 + randi_range(-1, 1), 5, 13))
+	var lugares: Array[int] = []
+	for p in PAISAJES.size():
+		if "moto" in PAISAJES[p].clases:
+			lugares.append(p)
+	paisaje = lugares.pick_random()
+	auto = auto_de.moto
+	horario = randi() % HORARIOS.size()
+	clima = clima_para(PAISAJES[paisaje].id)
+
+
 # Contrarreloj: pista, horario y clase al azar.
 static func preparar_contrarreloj() -> void:
 	carrera = false
+	modo_motos = false
 	generar_pista(randi(), randi_range(6, 12))
 	paisaje = randi() % PAISAJES.size()
 	auto = auto_de[PAISAJES[paisaje].clases.pick_random()]
@@ -401,6 +424,7 @@ static func cargar_progreso() -> void:
 	nivel_heli = archivo.get_value("campeonato", "nivel_heli", 0)
 	nivel_moto = archivo.get_value("campeonato", "nivel_moto", 0)
 	nivel_4x4 = archivo.get_value("campeonato", "nivel_4x4", 0)
+	nivel_motopista = archivo.get_value("campeonato", "nivel_motopista", 0)
 	var guardados: Dictionary = archivo.get_value("tienda", "auto_de", {})
 	auto_de = AUTO_INICIAL.duplicate()
 	for clase in auto_de:
@@ -433,6 +457,7 @@ static func guardar_progreso() -> void:
 	archivo.set_value("campeonato", "nivel_heli", nivel_heli)
 	archivo.set_value("campeonato", "nivel_moto", nivel_moto)
 	archivo.set_value("campeonato", "nivel_4x4", nivel_4x4)
+	archivo.set_value("campeonato", "nivel_motopista", nivel_motopista)
 	var error := archivo.save(ruta_progreso)
 	if error != OK:
 		push_warning("No se pudo guardar el progreso: %s" % error_string(error))
@@ -531,6 +556,8 @@ static var nivel_aire := 0   # misiones ganadas con jets
 static var nivel_heli := 0   # misiones ganadas con helicópteros
 static var nivel_moto := 0   # carreras de motocross ganadas
 static var nivel_4x4 := 0    # carreras de montaña ganadas
+static var nivel_motopista := 0   # carreras de motos en asfalto ganadas
+static var modo_motos := false    # la carrera en curso es de motos
 
 
 # Cuántos niveles de mejora lleva un vehículo (los enemigos aéreos suben un poco con ellos).
@@ -539,6 +566,10 @@ static func mejoras_totales(i: int) -> int:
 	for m in mejoras_de(i):
 		total += nivel_mejora(i, m)
 	return total
+
+
+static func avance_mejoras(i: int) -> float:
+	return float(mejoras_totales(i)) / (mejoras_de(i).size() * COSTO_MEJORA.size())
 
 
 static func color_estela() -> Color:
