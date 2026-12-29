@@ -330,24 +330,26 @@ func _crear_dificultades() -> void:
 		_lodo.append(s)
 		var k := 0.0
 		while k < 16.0:
-			var a := _mundo(s + k, -MEDIO_ANCHO, suelo(s + k) + 0.06)
-			var b := _mundo(s + k, MEDIO_ANCHO, suelo(s + k) + 0.06)
-			var c := _mundo(s + k + 1.0, -MEDIO_ANCHO, suelo(s + k + 1.0) + 0.06)
-			var d := _mundo(s + k + 1.0, MEDIO_ANCHO, suelo(s + k + 1.0) + 0.06)
-			for v in [a, c, d, a, d, b]:
-				st.set_normal(Vector3.UP)
-				st.add_vertex(v)
+			for tramo in 8:
+				var puntos: Array[Vector3] = []
+				for esquina in [[k, tramo], [k, tramo + 1], [k + 1.0, tramo + 1], [k + 1.0, tramo]]:
+					var avance: float = s + esquina[0]
+					var lado: float = lerpf(-MEDIO_ANCHO, MEDIO_ANCHO, esquina[1] / 8.0)
+					puntos.append(_mundo(avance, lado, suelo(avance) + 0.05))
+				# La mancha se adelgaza en las puntas y deja huecos en la orilla.
+				var dentro := 1.0 - pow(absf(k - 7.5) / 8.5, 2.0) - pow(absf(tramo - 3.5) / 4.5, 4.0)
+				if dentro + randf_range(-0.25, 0.25) > 0.15:
+					for n in [0, 1, 2, 0, 2, 3]:
+						st.set_normal(Vector3.UP)
+						st.add_vertex(puntos[n])
 			k += 1.0
 		s += randf_range(230.0, 320.0)
 	var nodo := MeshInstance3D.new()
 	nodo.mesh = st.commit()
-	var agua := StandardMaterial3D.new()
-	agua.albedo_color = Color(0.2, 0.13, 0.07, 0.85)
-	agua.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	agua.roughness = 0.08
-	agua.metallic = 0.3
-	agua.cull_mode = BaseMaterial3D.CULL_DISABLED
-	nodo.material_override = agua
+	var barro := Materiales.suelo("tierra", Color(0.24, 0.15, 0.08))
+	barro.roughness = 0.6
+	barro.cull_mode = BaseMaterial3D.CULL_DISABLED
+	nodo.material_override = barro
 	add_child(nodo)
 
 
@@ -423,7 +425,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				Datos.nivel_4x4 += 1
 		_terminar("%d.° lugar" % lugar, "Puntos de saltos: %d%s" % [puntos, "" if pasa else "\nQueda entre los 2 primeros para subir de nivel"],
-			PREMIOS[lugar - 1] + _nivel_salida * 4 + mini(puntos / 100, 80), lugar, "Siguiente nivel" if pasa else "Reintentar")
+			PREMIOS[lugar - 1] + _nivel_salida * 4 + mini(puntos / 100, 80), lugar, "Siguiente nivel" if pasa else "Reintentar", pasa)
 
 
 # La misma lista de posiciones que en las carreras.
