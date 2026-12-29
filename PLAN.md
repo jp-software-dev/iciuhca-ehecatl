@@ -13,6 +13,8 @@ Se publicará más adelante. Lo terrestre y lo aéreo son modos separados.
 
 ## Estado: versión 1.0 de escritorio terminada
 
+- Versión web publicada y documentación de diseño 3D e inteligencia artificial.
+
 ## Pendiente para publicar en celular
 1. Instalar plantillas de exportación y SDK de Android, y generar el APK.
 2. Probar en un teléfono real: controles táctiles, rendimiento (panel con tres dedos) y sonido.

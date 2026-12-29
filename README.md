@@ -19,6 +19,12 @@ Toca una imagen para ver el video completo.
 | [![Diseño y sonido](docs/progreso/3-diseno-y-sonido.gif)](docs/progreso/3-diseno-y-sonido.mp4) | [![Versión 1.0](docs/progreso/4-version-1.gif)](docs/progreso/4-version-1.mp4) |
 | Cielo, clima, modelos detallados y audio. | Menú nuevo, texturas, pinos, palmeras y montañas con relieve. |
 
+## Inteligencia artificial y diseño 3D
+[![Modelos 3D del juego](docs/modelos/modelos.gif)](docs/modelos/modelos.mp4)
+
+- **[Diseño 3D](docs/MODELOS.md):** nueve tipos de vehículo modelados en Blender con Python, más pinos y palmeras generados por código.
+- **[Inteligencia artificial](docs/INTELIGENCIA.md):** rivales que frenan, rebasan y toman atajos, dificultad que se adapta a tus mejoras y combate aéreo con enemigos y compañeros.
+
 ## Qué tiene
 - **Carrera:** 5 rivales y copas de 10 niveles que no se acaban. Cada nivel sortea paisaje y clase de vehículo: todos corren con deportivos o con camionetas.
 - **Pistas:** se generan por código en tres estilos (mixta, veloz y técnica); cada carrera estrena una.
@@ -47,6 +53,8 @@ Toca una imagen para ver el video completo.
 | Física | Jolt Physics |
 | Texturas y efectos de sonido | Generados por código |
 | Guardado | `ConfigFile` local |
+| Inteligencia artificial | Reglas propias en GDScript para rivales, enemigos y compañeros |
+| Web | Exportación WebAssembly publicada en Vercel |
 
 ## Cómo jugar
 1. Instala [Godot 4.8](https://godotengine.org/download).
@@ -68,7 +76,7 @@ escenas/      menú, pista, tienda, aire, montaña, dos jugadores y arena de pru
 scripts/      código del juego
 modelos/      vehículos en .glb
 musica/       música del juego
-docs/         videos del progreso
+docs/         diseño 3D, inteligencia artificial y videos
 herramientas/ scripts de Blender y de música
 PLAN.md       estado y pendientes
 CREDITOS.md   origen de los recursos
