@@ -3,11 +3,15 @@ extends Control
 # Ventana de configuración: volúmenes y la lista de controles.
 const Ajustes := preload("res://scripts/ajustes.gd")
 const NOMBRES := {"Musica": "Música", "Motor": "Motores", "Efectos": "Efectos"}
+# Por modo: [tecla, lo que hace]. Controles de computadora.
 const CONTROLES := [
-	["Carreras", "W A S D o flechas: manejar\nEspacio: derrapar\nShift: nitro\nR: volver a la pista\nEsc: pausa"],
-	["Motocross y 4x4", "W S: acelerar y frenar\nA D: moverse de lado\nShift: nitro\nEspacio: pirueta (moto) o freno de mano (4x4)\nR: centrar"],
-	["Jets y helicópteros", "A D: girar    W S: subir y bajar\nEspacio o clic: disparar\nQ: cambiar de arma\nShift: turbo\nX: frenar (helicóptero)"],
-	["2 jugadores", "Jugador 1: W A S D, Espacio, Shift\nJugador 2: flechas, Ctrl derecho, N\nEnter: otra vez"],
+	["Carreras", [["W A S D / flechas", "Manejar"], ["Espacio", "Derrapar"], ["Shift", "Nitro"], ["R", "Volver a la pista"]]],
+	["Jets y helicópteros", [["A D", "Girar"], ["W S", "Subir y bajar"], ["Espacio / clic", "Disparar"], ["Q", "Cambiar arma"],
+		["Shift", "Turbo"], ["X", "Frenar (helicóptero)"]]],
+	["Montaña 4x4 y motos", [["W S", "Acelerar y frenar"], ["A D", "Moverse de lado"], ["Espacio", "Pirueta / freno de mano"],
+		["Shift", "Nitro"], ["R", "Centrar"]]],
+	["2 jugadores", [["W A S D", "Jugador 1"], ["Espacio · Shift", "J1: derrape y nitro"], ["Flechas", "Jugador 2"],
+		["Ctrl der. · N", "J2: derrape y nitro"], ["Esc", "Pausa en cualquier modo"]]],
 ]
 
 var _cuerpo: VBoxContainer
@@ -89,12 +93,25 @@ func _controles() -> void:
 	_cuerpo.add_child(rejilla)
 	for modo in CONTROLES:
 		var bloque := VBoxContainer.new()
-		var titulo := _texto(modo[0], 20)
+		bloque.add_theme_constant_override("separation", 3)
+		var titulo := _texto(modo[0], 18)
 		titulo.add_theme_color_override("font_color", Color(1.0, 0.65, 0.1))
 		bloque.add_child(titulo)
-		bloque.add_child(_texto(modo[1], 15))
+		for control in modo[1]:
+			var fila := HBoxContainer.new()
+			fila.add_theme_constant_override("separation", 10)
+			bloque.add_child(fila)
+			var tecla := _texto(control[0], 13)
+			tecla.custom_minimum_size.x = 138
+			tecla.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			var marco := StyleBoxFlat.new()
+			marco.bg_color = Color(1, 1, 1, 0.1)
+			marco.set_corner_radius_all(6)
+			marco.set_content_margin_all(1)
+			tecla.add_theme_stylebox_override("normal", marco)
+			fila.add_child(tecla)
+			fila.add_child(_texto(control[1], 14))
 		rejilla.add_child(bloque)
-	_cuerpo.add_child(_texto("En el celular se juega con los botones en pantalla.", 14))
 
 
 func _limpiar() -> void:
