@@ -23,6 +23,13 @@ void vertex() {
 }
 
 void fragment() {
+	// Relieve fino: se inclina la normal según el grano.
+	float paso = 2.5;
+	float aqui = texture(grano, mundo.xz * 0.012).r;
+	float este = texture(grano, (mundo.xz + vec2(paso, 0.0)) * 0.012).r;
+	float sur = texture(grano, (mundo.xz + vec2(0.0, paso)) * 0.012).r;
+	vec3 n = normalize(normal_mundo + vec3(aqui - este, 0.0, aqui - sur) * 2.6);
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float fino = texture(grano, mundo.xz * 0.03).r;
 	float ancho = texture(grano, mundo.xz * 0.004).r;
 	float pendiente = 1.0 - abs(normal_mundo.y);
@@ -30,7 +37,10 @@ void fragment() {
 	vec3 c = mix(suelo, verde, smoothstep(3.0, 30.0, alto));
 	c = mix(c, roca, max(smoothstep(0.22, 0.42, pendiente), smoothstep(110.0, 170.0, alto) * 0.7));
 	c = mix(c, vec3(0.94, 0.96, 1.0), nieve * smoothstep(120.0, 160.0, alto) * (1.0 - smoothstep(0.45, 0.65, pendiente)));
-	ALBEDO = c * (0.82 + fino * 0.36);
+	// Vetas en la roca y sombras de nubes que pasan.
+	c *= 1.0 - 0.18 * smoothstep(0.2, 0.45, pendiente) * step(0.55, fract(mundo.y * 0.07 + fino));
+	float nube = smoothstep(0.45, 0.65, texture(grano, mundo.xz * 0.0011 + TIME * 0.004).r);
+	ALBEDO = c * (0.82 + fino * 0.36) * (1.0 - 0.3 * nube) * COLOR.r;
 	ROUGHNESS = 0.93;
 }"
 
@@ -120,8 +130,15 @@ static func crear(centro_z: float, largo: Vector2, valle: float, alto: float,
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0)
-	for p in puntos:
-		st.add_vertex(p)
+	for j in LADO:
+		for i in LADO:
+			# Los pliegues (más bajos que sus vecinos) reciben menos luz.
+			var k := j * LADO + i
+			var alrededor := (puntos[j * LADO + maxi(i - 2, 0)].y + puntos[j * LADO + mini(i + 2, LADO - 1)].y
+				+ puntos[maxi(j - 2, 0) * LADO + i].y + puntos[mini(j + 2, LADO - 1) * LADO + i].y) / 4.0
+			var luz := clampf(1.0 - (alrededor - puntos[k].y) * 0.02, 0.55, 1.12)
+			st.set_color(Color(luz, luz, luz))
+			st.add_vertex(puntos[k])
 	for j in LADO - 1:
 		for i in LADO - 1:
 			var k := j * LADO + i
