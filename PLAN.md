@@ -4,7 +4,8 @@ Se publicará más adelante. Lo terrestre y lo aéreo son modos separados.
 
 ## Hecho
 - Carrera con rivales, copas y niveles sin fin, contrarreloj, 10 paisajes y horarios al azar.
-- Deportivos, camionetas, fórmulas y motos; nitro, rampas y atajos.
+- Seis clases con 10 vehículos cada una; nitro y atajos (sin rampas en las pistas).
+- Pistas generadas por código, más largas según el nivel; nombre del jugador y trofeos.
 - Tienda y garaje: vehículos, mejoras, pinturas y estelas de nitro.
 - Modo aéreo: jets y helicópteros, carrera hasta la base y combate.
 - Motocross con saltos y piruetas; montaña 4x4 con relieve.
