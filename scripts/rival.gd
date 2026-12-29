@@ -12,8 +12,16 @@ var terminado := 0.0  # tiempo en que llegó a la meta; 0 = sigue corriendo
 var atajo: Array = []          # [entrada, salida]
 var probabilidad_atajo := 0.08 # cada vez que pasa por la entrada
 var en_atajo := false
+# Personalidad: la pone competencia.gd.
+var nombre := ""
+var habilidad := 0.5     # 0 a 1: frena más tarde y traza mejor las curvas
+var ventaja := 0.0       # metros por delante del jugador (negativo = detrás)
+var nitro := 0.5
+var usando_nitro := false
+var derrapando := false
 
 var _carril_meta := 0.0
+var _carril_casa := 0.0
 var _y := 0.0    # altura sobre el piso (rampas)
 var _vy := 0.0
 var _recorrido_atajo := 0.0
@@ -28,6 +36,7 @@ func iniciar(donde: Vector2) -> void:
 		s -= trazado.largo   # detrás de la línea
 	carril = (donde - trazado.punto(s)).dot(trazado.tangente(s).orthogonal())
 	_carril_meta = carril
+	_carril_casa = carril * 0.6
 	_colocar()
 
 
@@ -36,19 +45,42 @@ func avanzar(delta: float, otros: Array) -> void:
 	if en_atajo:
 		_por_atajo(delta)
 		return
-	# ¿Viene curva? Compara la dirección de aquí con la de más adelante.
-	var giro := absf(trazado.tangente(s).angle_to(trazado.tangente(s + rapidez * 0.6 + 6.0)))
-	var meta := velocidad_maxima * (0.62 if giro > 0.25 else 1.0)
+	# Lee la pista por delante: frena justo a tiempo para cada curva.
+	# Si va muy adelante afloja un poco y si va atrás aprieta (carreras cerradas).
+	var tope := velocidad_maxima * clampf(1.0 - ventaja * 0.0012, 0.94, 1.07)
+	var meta := tope
+	var curva := 0.0   # hacia qué lado gira la próxima curva
+	for lejos: float in [4.0, 12.0, 22.0, 34.0]:
+		var antes: Vector2 = trazado.tangente(s + lejos - 4.0)
+		var despues: Vector2 = trazado.tangente(s + lejos + 4.0)
+		if absf(antes.angle_to(despues)) > 0.2:
+			var en_curva := tope * (0.6 + 0.2 * habilidad)
+			meta = minf(meta, sqrt(en_curva * en_curva + 2.0 * 20.0 * maxf(lejos - 6.0, 0.0)))
+			if curva == 0.0:
+				curva = signf((despues - antes).dot(antes.orthogonal()))
 
+	# Trazada: se pega al lado de adentro de la curva; en recta vuelve a su carril.
+	_carril_meta = curva * 3.6 * habilidad if curva != 0.0 else _carril_casa
+
+	# Nitro solo en rectas.
+	usando_nitro = curva == 0.0 and nitro > (0.0 if usando_nitro else 0.6)
+	if usando_nitro:
+		nitro = maxf(nitro - 0.4 * delta, 0.0)
+		meta *= 1.18
+	else:
+		nitro = minf(nitro + (0.03 + 0.05 * habilidad) * delta, 1.0)
+
+	# Rebasa: si tiene a alguien delante en su carril, busca el hueco.
 	for otro in otros:
 		var delante := wrapf(otro[0] - s, -trazado.largo / 2.0, trazado.largo / 2.0)
-		if delante > 0.0 and delante < 10.0 and absf(otro[1] - carril) < 2.6:
+		if delante > 0.0 and delante < 12.0 and absf(otro[1] - carril) < 2.6:
 			_carril_meta = otro[1] - 3.6 if otro[1] > 0.0 else otro[1] + 3.6
-			if delante < 5.5:
-				meta = minf(meta, otro[2])
+			if delante < 5.0:
+				meta = minf(meta, otro[2] + 1.0)
 
-	rapidez = move_toward(rapidez, meta, (12.0 if meta > rapidez else 26.0) * delta)
-	carril = move_toward(carril, clampf(_carril_meta, -4.5, 4.5), 5.0 * delta)
+	derrapando = curva != 0.0 and rapidez > velocidad_maxima * 0.72 and habilidad > 0.55
+	rapidez = move_toward(rapidez, meta, (14.0 if meta > rapidez else 28.0) * delta)
+	carril = move_toward(carril, clampf(_carril_meta, -4.6, 4.6), (4.0 + 3.0 * habilidad) * delta)
 	s += rapidez * delta
 	_decidir_atajo()
 	_subir_y_colocar(delta)

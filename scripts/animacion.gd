@@ -1,0 +1,90 @@
+extends Node
+
+# Da vida al vehículo: ruedas que giran y viran, carrocería que se inclina y humo.
+# Va como hijo del auto del jugador o de un rival.
+
+var _auto: Node3D
+var _chasis: Node3D
+var _modelo: Node3D
+var _moto := false
+var _ruedas: Array = []       # [nodo, va_delante]
+var _humo: CPUParticles3D
+var _giro := 0.0
+var _rodado := 0.0
+var _rumbo_antes := 0.0
+var _rapidez_antes := 0.0
+
+
+func _ready() -> void:
+	_auto = get_parent()
+	_modelo = _auto.get_node_or_null("Modelo")
+	if _modelo == null:
+		set_physics_process(false)
+		return
+	_chasis = _modelo.get_node("Chasis")
+	_moto = _modelo.get_meta("moto", false)
+	for hijo in _modelo.get_children():
+		if hijo != _chasis:
+			_ruedas.append([hijo, hijo.position.z < 0.0])
+	_rumbo_antes = _auto.rotation.y
+	_humo = _crear_humo()
+	_auto.add_child(_humo)
+
+
+func _physics_process(delta: float) -> void:
+	var rapidez := 0.0
+	if _auto is CharacterBody3D:
+		rapidez = -_auto.global_transform.basis.z.dot(_auto.velocity) * -1.0
+	else:
+		rapidez = _auto.rapidez
+	var viraje := wrapf(_auto.rotation.y - _rumbo_antes, -PI, PI) / delta   # rad/s
+	_rumbo_antes = _auto.rotation.y
+	var tiron := (rapidez - _rapidez_antes) / delta
+	_rapidez_antes = rapidez
+
+	var suave := 1.0 - exp(-8.0 * delta)
+	_giro = lerpf(_giro, clampf(viraje * 0.3, -0.5, 0.5), suave)
+	_rodado = wrapf(_rodado + rapidez / 0.5 * delta, 0.0, TAU)
+	for rueda in _ruedas:
+		var rumbo := Basis(Vector3.UP, _giro if rueda[1] else 0.0)
+		rueda[0].basis = rumbo * Basis(Vector3.RIGHT, -_rodado)
+
+	var inclinacion := clampf(viraje * rapidez * 0.0022, -0.11, 0.11)
+	var cabeceo := clampf(tiron * 0.0016, -0.05, 0.05)
+	if _moto:
+		# La moto se acuesta completa hacia dentro de la curva.
+		_modelo.rotation.z = lerpf(_modelo.rotation.z, clampf(viraje * rapidez * 0.011, -0.6, 0.6), suave)
+	else:
+		_chasis.rotation.z = lerpf(_chasis.rotation.z, -inclinacion, suave)
+	_chasis.rotation.x = lerpf(_chasis.rotation.x, cabeceo, suave)
+
+	_humo.emitting = _auto.derrapando
+
+
+func _crear_humo() -> CPUParticles3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(0.85, 0.85, 0.88, 0.35)
+	var bola := SphereMesh.new()
+	bola.radius = 0.35
+	bola.height = 0.7
+	bola.radial_segments = 6
+	bola.rings = 3
+	bola.material = material
+	var humo := CPUParticles3D.new()
+	humo.mesh = bola
+	humo.amount = 24
+	humo.lifetime = 0.7
+	humo.emitting = false
+	humo.local_coords = false
+	humo.position = Vector3(0, -0.3, 1.7)
+	humo.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	humo.emission_box_extents = Vector3(1.0, 0.1, 0.2)
+	humo.direction = Vector3.UP
+	humo.gravity = Vector3(0, 1.5, 0)
+	humo.initial_velocity_min = 0.5
+	humo.initial_velocity_max = 2.0
+	humo.scale_amount_min = 0.6
+	humo.scale_amount_max = 1.6
+	return humo

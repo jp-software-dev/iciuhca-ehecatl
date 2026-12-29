@@ -3,6 +3,7 @@ extends Node
 # Carrera contra rivales: parrilla, cuenta regresiva, posiciones y premio.
 const Datos := preload("res://scripts/datos.gd")
 const Trazado := preload("res://scripts/trazado.gd")
+const Animacion := preload("res://scripts/animacion.gd")
 const Modelos := preload("res://scripts/modelos.gd")
 const Rival := preload("res://scripts/rival.gd")
 
@@ -10,6 +11,7 @@ const COLORES: Array[Color] = [
 	Color(0.1, 0.6, 0.25), Color(0.55, 0.2, 0.7), Color(0.95, 0.95, 0.95),
 	Color(0.05, 0.75, 0.8), Color(0.95, 0.4, 0.6),
 ]
+const NOMBRES: Array[String] = ["Ráfaga", "Trueno", "Sombra", "Lince", "Cobra"]
 # Parrilla (x, z). El jugador sale al final.
 const PARRILLA: Array[Vector2] = [
 	Vector2(-3.5, 0), Vector2(3.5, 0), Vector2(-3.5, 7), Vector2(3.5, 7), Vector2(-3.5, 14),
@@ -30,7 +32,9 @@ var _circuito: Node3D
 var _s_jugador := 0.0
 var _anterior := 0.0
 var _cartel: Label
+var _tabla: Label
 var _aviso: Label
+var _numero := ""
 
 
 func preparar(pista: Node3D) -> void:
@@ -46,13 +50,16 @@ func preparar(pista: Node3D) -> void:
 	_s_jugador = _anterior - _trazado.largo if _anterior > _trazado.largo / 2.0 else _anterior
 
 	# Dificultad: sube poco a poco y se queda en el máximo desde el nivel 56.
-	var base := minf(19.0 + Datos.nivel_actual * 0.2, 30.0)
+	var base := minf(23.0 + Datos.nivel_actual * 0.2, 33.0)
 	var clase: String = Datos.AUTOS[Datos.auto].clase
 	if clase == "todoterreno":
 		base *= 0.92   # las camionetas corren un poco menos
 	for i in PARRILLA.size():
 		var rival := _crear_rival(Datos.AUTOS[Datos.auto].tipo, COLORES[i])   # mismo tipo que el tuyo
-		rival.velocidad_maxima = base * (1.04 - i * 0.025)
+		# El primero es el más hábil; todos mejoran al subir de nivel.
+		rival.nombre = NOMBRES[i]
+		rival.habilidad = clampf(0.9 - i * 0.14 + Datos.nivel_actual * 0.01, 0.0, 1.0)
+		rival.velocidad_maxima = base * (1.06 - i * 0.03)
 		pista.add_child(rival)
 		rival.atajo = Datos.PAISAJES[Datos.paisaje].atajo
 		rival.iniciar(PARRILLA[i])
@@ -74,12 +81,18 @@ func _crear_rival(tipo: String, color: Color) -> AnimatableBody3D:
 		if parte is CollisionShape3D:
 			rival.add_child(parte.duplicate())
 	Modelos.armar(rival, tipo, pintura)
+	rival.add_child(Animacion.new())
 	return rival
 
 
 func _physics_process(delta: float) -> void:
 	tiempo += delta
 	_aviso.text = str(ceili(-tiempo)) if tiempo < 0.0 else ("¡YA!" if tiempo < 1.0 else "")
+	if _aviso.text != _numero:
+		_numero = _aviso.text
+		_aviso.pivot_offset = _aviso.size / 2.0
+		_aviso.scale = Vector2(1.8, 1.8)
+		create_tween().tween_property(_aviso, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK)
 	if tiempo < 0.0:
 		return
 	if not acabada:
@@ -107,6 +120,7 @@ func _physics_process(delta: float) -> void:
 		var rival = rivales[i]
 		var otros := todos.duplicate()
 		otros.remove_at(i + 1)
+		rival.ventaja = rival.s - _s_jugador
 		rival.avanzar(delta, otros)
 		_rozar(rival, delta)
 		if rival.terminado == 0.0 and rival.s >= meta:
@@ -117,6 +131,8 @@ func _physics_process(delta: float) -> void:
 	var vuelta := clampi(int(_s_jugador / _trazado.largo) + 1, 1, vueltas)
 	_cartel.text = "Nivel %d  ·  Lugar %d/%d  ·  Vuelta %d/%d" % [
 		Datos.nivel_actual + 1, lugar, rivales.size() + 1, vuelta, vueltas]
+
+	_tabla.text = tabla()
 
 	if not acabada and _s_jugador >= meta:
 		_terminar()
@@ -137,6 +153,22 @@ func _rozar(rival: Node3D, delta: float) -> void:
 	_auto.move_and_collide(Vector3(normal.x, 0, normal.y) * 4.0 * delta)
 
 
+# Posiciones de todos, del primero al último.
+func tabla() -> String:
+	var corredores := []
+	for rival in rivales:
+		corredores.append([rival.nombre, rival.s, rival.terminado])
+	corredores.append(["TÚ", _s_jugador, tiempo if acabada else 0.0])
+	corredores.sort_custom(func(a, b):
+		if (a[2] > 0.0) != (b[2] > 0.0):
+			return a[2] > 0.0
+		return a[2] < b[2] if a[2] > 0.0 else a[1] > b[1])
+	var texto := ""
+	for i in corredores.size():
+		texto += "%d.  %s\n" % [i + 1, corredores[i][0]]
+	return texto.strip_edges()
+
+
 func _terminar() -> void:
 	acabada = true
 	var premio: int = Datos.PREMIOS[lugar - 1]
@@ -155,6 +187,12 @@ func _crear_letreros() -> void:
 	_cartel = _letrero(capa, 24)
 	_cartel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_cartel.offset_top = 64
+	_tabla = _letrero(capa, 20)
+	_tabla.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_tabla.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_tabla.offset_left = -170
+	_tabla.offset_top = 130
+	_tabla.offset_bottom = 320
 	_aviso = _letrero(capa, 110)
 	_aviso.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 

@@ -3,6 +3,7 @@ extends Node3D
 # Raíz de la pista: pone el auto elegido y maneja la pausa.
 const Datos := preload("res://scripts/datos.gd")
 const Competencia := preload("res://scripts/competencia.gd")
+const Animacion := preload("res://scripts/animacion.gd")
 const Modelos := preload("res://scripts/modelos.gd")
 const MENU := "res://escenas/menu.tscn"
 
@@ -35,6 +36,7 @@ func _poner_auto() -> void:
 	var pintura := StandardMaterial3D.new()
 	pintura.albedo_color = Datos.color_de(Datos.auto)
 	Modelos.armar($Auto, elegido.tipo, pintura)
+	$Auto.add_child(Animacion.new())
 
 
 # Fuego de los escapes mientras se usa el nitro.
@@ -158,6 +160,13 @@ func _mostrar_resultado(lugar: int, premio: int, copa: String) -> void:
 	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	texto.add_theme_font_size_override("font_size", 36)
 	_columna.add_child(texto)
+	var orden := Label.new()
+	for hijo in get_children():
+		if hijo is Competencia:
+			orden.text = hijo.tabla().replace("\n", "    ")
+	orden.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	orden.add_theme_font_size_override("font_size", 20)
+	_columna.add_child(orden)
 	var seguir := "Siguiente nivel" if lugar <= 3 else "Reintentar"
 	var boton := _boton(_columna, seguir, func():
 		Datos.preparar_carrera()
