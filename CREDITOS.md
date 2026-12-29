@@ -11,5 +11,9 @@ Estructura: escenas en `escenas/`, código en `scripts/`.
 | Menú y pausa (menu.gd, carrera.gd) | Propio, interfaz generada por código |
 | Horarios, faros y ventanas (datos.gd, carrera.gd, ciudad.gd) | Propio, generado por código |
 | Paisajes, rivales y campeonato (ciudad.gd, rival.gd, competencia.gd, trazado.gd) | Propio, generado por código |
-| Carrocerías (modelos.gd) | Propio, generado por código |
+| Vehículos 3D (modelos/*.glb, con herramientas/blender/vehiculos.py) | Propio, modelados en Blender |
 | Tienda (tienda.gd) | Propio, interfaz generada por código |
+| Cielo, nubes, horas y clima (ambiente.gd) | Propio, shader y partículas generados por código |
+| Texturas, agua y montañas (materiales.gd) | Propio, generado con ruido por código |
+| Partículas y líneas de velocidad (efectos.gd) | Propio, generado por código |
+| Sonidos del modo aéreo y mira (sonido_aire.gd, mira.gd) | Propio, sintetizados y dibujados por código |

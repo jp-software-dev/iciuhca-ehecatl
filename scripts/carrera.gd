@@ -3,7 +3,11 @@ extends Node3D
 # Raíz de la pista: pone el auto elegido y maneja la pausa.
 const Datos := preload("res://scripts/datos.gd")
 const Competencia := preload("res://scripts/competencia.gd")
+const Animacion := preload("res://scripts/animacion.gd")
 const Modelos := preload("res://scripts/modelos.gd")
+const Trofeo := preload("res://scripts/trofeo.gd")
+const Efectos := preload("res://scripts/efectos.gd")
+const Ambiente := preload("res://scripts/ambiente.gd")
 const MENU := "res://escenas/menu.tscn"
 
 var _pausa: Control
@@ -11,6 +15,7 @@ var _continuar: Button
 var _columna: VBoxContainer
 var _terminada := false
 var _llamas: Array[MeshInstance3D] = []
+var _lineas: Control
 
 
 func _ready() -> void:
@@ -18,6 +23,7 @@ func _ready() -> void:
 	_poner_horario()
 	_crear_llamas()
 	_crear_pausa()
+	_lineas = Efectos.velocidad(self)
 	if Datos.carrera:
 		var competencia := Competencia.new()
 		add_child(competencia)
@@ -29,19 +35,20 @@ func _poner_auto() -> void:
 	var elegido := Datos.AUTOS[Datos.auto]
 	for propiedad in elegido.ajustes:
 		$Auto.set(propiedad, elegido.ajustes[propiedad])
-	for i in Datos.MEJORAS.size():
+	for i in Datos.mejoras_de(Datos.auto):
 		var mejora := Datos.MEJORAS[i]
 		$Auto.set(mejora.propiedad, $Auto.get(mejora.propiedad) + mejora.extra * Datos.nivel_mejora(Datos.auto, i))
 	var pintura := StandardMaterial3D.new()
 	pintura.albedo_color = Datos.color_de(Datos.auto)
-	Modelos.armar($Auto, elegido.tipo, pintura)
+	Modelos.armar($Auto, elegido.tipo, pintura, Datos.variante(Datos.auto))
+	$Auto.add_child(Animacion.new())
 
 
 # Fuego de los escapes mientras se usa el nitro.
 func _crear_llamas() -> void:
 	var fuego := StandardMaterial3D.new()
 	fuego.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fuego.albedo_color = Color(0.3, 0.75, 1.0)
+	fuego.albedo_color = Datos.color_estela()
 	var caja := BoxMesh.new()
 	caja.size = Vector3(0.3, 0.3, 1.2)
 	for x in [-0.55, 0.55]:
@@ -59,21 +66,17 @@ func _process(delta: float) -> void:
 		llama.visible = $Auto.usando_nitro
 		llama.scale.z = randf_range(0.7, 1.3)
 	var vista := 90.0 if $Auto.usando_nitro else 75.0
+	_lineas.fuerza = move_toward(_lineas.fuerza, 1.0 if $Auto.usando_nitro else 0.0, delta * 4.0)
 	$Camara.fov = lerpf($Camara.fov, vista, 1.0 - exp(-6.0 * delta))
 
 
 func _poner_horario() -> void:
-	var h := Datos.HORARIOS[Datos.horario]
-	var ambiente: Environment = $Ambiente.environment.duplicate()
-	ambiente.background_color = h.cielo
-	ambiente.ambient_light_color = h.ambiente
-	ambiente.ambient_light_energy = h.energia_ambiente
-	$Ambiente.environment = ambiente
-	$Sol.rotation_degrees = Vector3(h.sol.x, h.sol.y, 0)
-	$Sol.light_color = h.color_sol
-	$Sol.light_energy = h.energia_sol
-	if h.noche:
-		$Ciudad.encender_ventanas()
+	Ambiente.aplicar($Ambiente, $Sol, Datos.horario, Datos.clima)
+	var tiempo := Ambiente.new()
+	add_child(tiempo)
+	tiempo.preparar_clima(Datos.clima)
+	$Camara.far = 1500.0
+	if Datos.HORARIOS[Datos.horario].noche:
 		_poner_faros()
 
 
@@ -97,9 +100,10 @@ func _crear_pausa() -> void:
 	add_child(capa)
 
 	var abrir := Button.new()
-	abrir.text = "Pausa"
+	abrir.text = "II"
 	abrir.focus_mode = Control.FOCUS_NONE   # que Espacio no lo presione
-	abrir.add_theme_font_size_override("font_size", 22)
+	abrir.custom_minimum_size = Vector2(52, 40)
+	abrir.add_theme_font_size_override("font_size", 20)
 	var tecla := InputEventKey.new()
 	tecla.physical_keycode = KEY_ESCAPE
 	var atajo := Shortcut.new()
@@ -108,7 +112,7 @@ func _crear_pausa() -> void:
 	abrir.shortcut_in_tooltip = false
 	abrir.pressed.connect(func(): pausar(not get_tree().paused))
 	capa.add_child(abrir)
-	abrir.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 16)
+	abrir.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 
 	_pausa = ColorRect.new()
 	_pausa.color = Color(0, 0, 0, 0.65)
@@ -150,6 +154,8 @@ func _mostrar_resultado(lugar: int, premio: int, copa: String) -> void:
 	for hijo in _columna.get_children():
 		hijo.queue_free()
 	var texto := Label.new()
+	if lugar <= 3:
+		_columna.add_child(Trofeo.new(lugar))
 	texto.text = "%d.° lugar\n+%d monedas" % [lugar, premio]
 	if lugar > 3:
 		texto.text += "\nQueda entre los 3 primeros para avanzar"
@@ -158,6 +164,13 @@ func _mostrar_resultado(lugar: int, premio: int, copa: String) -> void:
 	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	texto.add_theme_font_size_override("font_size", 36)
 	_columna.add_child(texto)
+	var orden := Label.new()
+	for hijo in get_children():
+		if hijo is Competencia:
+			orden.text = hijo.tabla().replace("\n", "    ")
+	orden.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	orden.add_theme_font_size_override("font_size", 20)
+	_columna.add_child(orden)
 	var seguir := "Siguiente nivel" if lugar <= 3 else "Reintentar"
 	var boton := _boton(_columna, seguir, func():
 		Datos.preparar_carrera()

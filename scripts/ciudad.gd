@@ -1,13 +1,12 @@
 @tool
 extends Node3D
 
-# Circuito cerrado y su paisaje (aunque se llame "ciudad", arma los cinco).
+# Circuito cerrado y su paisaje (aunque se llame "ciudad", los arma todos).
 # Todo se genera por código (recurso propio). Los trazados están en datos.gd.
 const Datos := preload("res://scripts/datos.gd")
+const Materiales := preload("res://scripts/materiales.gd")
 const Trazado := preload("res://scripts/trazado.gd")
-const RAMPA := Vector3(7.0, 1.5, 9.0)   # largo, alto, ancho
 const MEDIO_ATAJO := 4.5
-const RADIO := 12.0          # radio de las curvas
 const MEDIO_ANCHO := 7.0     # la calle mide el doble
 const TRAMO := 4.0           # largo de cada pieza de barrera
 
@@ -18,39 +17,53 @@ const COLORES_FACHADA: Array[Color] = [
 
 var _centro := PackedVector2Array()
 var _paisaje: Dictionary
-var _rampas: Array = []   # [centro, dirección]
-var _edificios: Array[Transform3D] = []
+var _pista: Dictionary
 
 
 func _ready() -> void:
 	_paisaje = Datos.PAISAJES[0 if Engine.is_editor_hint() else Datos.paisaje]
+	_pista = _datos_pista()
 	_centro = linea_central()
 	_pintar_suelo()
 	_crear_asfalto()
 	_crear_barreras()
 	_crear_lineas()
 	_crear_atajo()
-	_crear_rampas()
+	if not Engine.is_editor_hint():
+		_crear_postes()
 	match _paisaje.id:
 		"ciudad": _crear_edificios()
 		"nevado": _crear_nevado()
 		"sonora": _crear_desierto()
 		"oaxaca": _crear_costa()
 		"bosque": _crear_bosque()
+		"montana": _crear_montana()
+		"selva": _crear_selva()
+		"canon": _crear_canon()
+		"volcan": _crear_volcan()
+		"autodromo": _crear_autodromo()
 
 
-# Puntos del centro de la calle, en orden. La usará también el cronómetro.
+static func _datos_pista() -> Dictionary:
+	if Engine.is_editor_hint() or Datos.pista.is_empty():
+		Datos.generar_pista(1, 8)
+	return Datos.pista
+
+
+# Puntos del centro de la calle, en orden. La usa también el cronómetro.
 func linea_central() -> PackedVector2Array:
-	var esquinas: Array = Datos.PAISAJES[0 if Engine.is_editor_hint() else Datos.paisaje].esquinas
+	var pista := _datos_pista()
+	var esquinas: Array = pista.esquinas
 	var puntos := PackedVector2Array()
 	var n := esquinas.size()
 	for i in n:
+		var radio: float = pista.radios[i]
 		var v: Vector2 = esquinas[i]
 		var entra: Vector2 = (v - esquinas[(i - 1 + n) % n]).normalized()
 		var sale: Vector2 = (esquinas[(i + 1) % n] - v).normalized()
-		var centro: Vector2 = v - entra * RADIO + sale * RADIO
-		var desde: Vector2 = (v - entra * RADIO) - centro
-		var angulo: float = desde.angle_to((v + sale * RADIO) - centro)
+		var centro: Vector2 = v - entra * radio + sale * radio
+		var desde: Vector2 = (v - entra * radio) - centro
+		var angulo: float = desde.angle_to((v + sale * radio) - centro)
 		for p in 9:
 			puntos.append(centro + desde.rotated(angulo * p / 8.0))
 	return puntos
@@ -89,9 +102,9 @@ func _crear_asfalto() -> void:
 	for i in _centro.size():
 		var j := (i + 1) % _centro.size()
 		for punto in [izq[i], izq[j], der[i], der[i], izq[j], der[j]]:
-			st.add_vertex(Vector3(punto.x, 0.02, punto.y))
-	var material := StandardMaterial3D.new()
-	material.albedo_color = _paisaje.asfalto
+			st.add_vertex(Vector3(punto.x, 0.04, punto.y))
+	# Con lluvia el asfalto refleja el cielo como espejo.
+	var material := Materiales.suelo("asfalto", _paisaje.asfalto, Datos.clima == "lluvia")
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var malla := MeshInstance3D.new()
 	malla.mesh = st.commit()
@@ -99,24 +112,77 @@ func _crear_asfalto() -> void:
 	add_child(malla)
 
 
+# Las barreras forman el contorno de la calle más el atajo, sin huecos:
+# cada pieza se recorta justo donde empieza el otro camino.
 func _crear_barreras() -> void:
 	var cuerpo := StaticBody3D.new()
 	add_child(cuerpo)
 	var cajas: Array[Transform3D] = []
 	var colores: Array[Color] = []
 	for lado in [1.0, -1.0]:
-		var i := 0
-		for pieza in _piezas(_orilla(lado)):
-			if minf(minf(_distancia_a_atajo(pieza[0]), _distancia_a_atajo(pieza[1])),
-					_distancia_a_atajo((pieza[0] + pieza[1]) / 2.0)) < MEDIO_ATAJO:
-				continue
-			var t := _caja_entre(pieza[0], pieza[1], 1.2, 0.8)
-			cajas.append(t)
-			colores.append(_paisaje.barreras[i % 2])
-			i += 1
-
-			_chocable(cuerpo, t)
+		_franjas(cuerpo, cajas, colores, _orilla(lado), true, _paisaje.barreras, 1.2, 0.8,
+			func(p: Vector2): return not _en_atajo(p))
 	_crear_cajas(cajas, colores)
+
+
+# Franjas de 3 m de dos colores. Cada color tiene alto y grosor un poco
+# distintos para que las caras no se encimen (eso hacía parpadear).
+func _franjas(cuerpo: StaticBody3D, cajas: Array[Transform3D], colores: Array[Color],
+		linea: PackedVector2Array, cerrada: bool, paleta: Array, alto: float, grosor: float, fuera: Callable) -> void:
+	var total := linea.size() if cerrada else linea.size() - 1
+	var largo := 0.0
+	for i in total:
+		largo += linea[i].distance_to(linea[(i + 1) % linea.size()])
+	var franjas := maxi(1, roundi(largo / 6.0)) * 2
+	var paso := largo / (franjas * 2)   # dos piezas por franja, para las curvas
+	var puntos := PackedVector2Array([linea[0]])
+	var recorrido := 0.0
+	for i in total:
+		var a := linea[i]
+		var b := linea[(i + 1) % linea.size()]
+		var tramo := a.distance_to(b)
+		while tramo > 0.0 and puntos.size() * paso <= recorrido + tramo + 0.001:
+			puntos.append(a.lerp(b, clampf((puntos.size() * paso - recorrido) / tramo, 0.0, 1.0)))
+		recorrido += tramo
+	for i in puntos.size() - 1:
+		var pieza := _recortar(puntos[i], puntos[i + 1], fuera)
+		if pieza.is_empty() or pieza[0].distance_to(pieza[1]) < 0.05:
+			continue
+		@warning_ignore("integer_division")
+		var tono := (i / 2) % 2
+		var t := _caja_entre(pieza[0], pieza[1], alto + tono * 0.05, grosor + tono * 0.06, 0.06)
+		cajas.append(t)
+		colores.append(paleta[tono])
+		_chocable(cuerpo, t)
+
+
+# Parte del segmento a-b que cumple "fuera" (busca el borde por mitades).
+func _recortar(a: Vector2, b: Vector2, fuera: Callable) -> Array:
+	var va: bool = fuera.call(a)
+	var vb: bool = fuera.call(b)
+	if va and vb:
+		return [a, b]
+	if not va and not vb:
+		return []
+	var si := a if va else b
+	var no := b if va else a
+	for i in 8:
+		var medio := (si + no) / 2.0
+		if fuera.call(medio):
+			si = medio
+		else:
+			no = medio
+	return [a, si] if va else [si, b]
+
+
+func _en_atajo(p: Vector2) -> bool:
+	if _pista.atajo.is_empty():
+		return false
+	var a: Vector2 = _pista.atajo[0]
+	var b: Vector2 = _pista.atajo[1]
+	var direccion := (b - a).normalized()
+	var avance := (p - a).dot(direccion)
+	return avance >= 0.0 and avance <= a.distance_to(b) and absf((p - a).dot(direccion.orthogonal())) < MEDIO_ATAJO + 0.4
 
 
 func _crear_lineas() -> void:
@@ -125,7 +191,7 @@ func _crear_lineas() -> void:
 	var i := 0
 	for pieza in _piezas(_centro):
 		if i % 2 == 0:
-			var t := _caja_entre(pieza[0], pieza[1], 0.04, 0.25)
+			var t := _caja_entre(pieza[0], pieza[1], 0.07, 0.25)
 			cajas.append(t)
 			colores.append(Color(0.95, 0.8, 0.2))
 		i += 1
@@ -143,8 +209,9 @@ func _crear_edificios() -> void:
 	azar.seed = 2026   # misma ciudad en cada partida
 	var cajas: Array[Transform3D] = []
 	var colores: Array[Color] = []
-	for gx in range(-8, 9):
-		for gz in range(-9, 10):
+	var zona: Rect2 = _pista.limites.grow(50.0)
+	for gx in range(floori(zona.position.x / 12.0), ceili(zona.end.x / 12.0) + 1):
+		for gz in range(floori(zona.position.y / 12.0), ceili(zona.end.y / 12.0) + 1):
 			var ancho := azar.randf_range(7.0, 10.0)
 			var alto := azar.randf_range(4.0, 16.0)
 			var color := COLORES_FACHADA[azar.randi() % COLORES_FACHADA.size()]
@@ -156,29 +223,7 @@ func _crear_edificios() -> void:
 			cajas.append(Transform3D(escala, Vector3(lugar.x, alto / 2.0, lugar.y)))
 			colores.append(color)
 	_crear_cajas(cajas, colores)
-	_edificios = cajas
-
-
-# Ventanas que brillan de noche (no son luces reales: casi no pesan).
-func encender_ventanas() -> void:
-	var azar := RandomNumberGenerator.new()
-	azar.seed = 7
-	var cajas: Array[Transform3D] = []
-	var colores: Array[Color] = []
-	for edificio in _edificios:
-		var medida := edificio.basis.get_scale()
-		var base := Vector3(edificio.origin.x, 0.0, edificio.origin.z)
-		for cara in 4:
-			var giro := Basis(Vector3.UP, cara * PI / 2.0)
-			for piso in int((medida.y - 1.0) / 2.5):
-				for columna in [-1, 0, 1]:
-					if azar.randf() > 0.35:
-						continue
-					var lugar := Vector3(columna * medida.x * 0.28, 2.0 + piso * 2.5, medida.x / 2.0)
-					var tamano := Basis.from_scale(Vector3(1.1, 1.2, 0.1))
-					cajas.append(Transform3D(giro * tamano, base + giro * lugar))
-					colores.append(Color(1.0, 0.85, 0.45))
-	_crear_cajas(cajas, colores, true)
+	(get_child(-1) as MultiMeshInstance3D).material_override = Materiales.fachada(Datos.HORARIOS[Datos.horario].noche)
 
 
 func _distancia_a_calle(p: Vector2) -> float:
@@ -190,7 +235,9 @@ func _distancia_a_calle(p: Vector2) -> float:
 
 
 func _distancia_a_atajo(p: Vector2) -> float:
-	var atajo: Array = _paisaje.atajo
+	var atajo: Array = _pista.atajo
+	if atajo.is_empty():
+		return INF
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, atajo[0], atajo[1]))
 
 
@@ -204,32 +251,21 @@ func _chocable(cuerpo: StaticBody3D, t: Transform3D) -> void:
 
 
 # Camino de tierra que corta por dentro, con sus propias barreras.
+# El piso va por debajo del asfalto, así las uniones no dejan huecos.
 func _crear_atajo() -> void:
-	var a: Vector2 = _paisaje.atajo[0]
-	var b: Vector2 = _paisaje.atajo[1]
-	var direccion := (b - a).normalized()
-	var lado := direccion.orthogonal() * (MEDIO_ATAJO + 0.4)
+	if _pista.atajo.is_empty():
+		return
+	var a: Vector2 = _pista.atajo[0]
+	var b: Vector2 = _pista.atajo[1]
+	var lado := (b - a).normalized().orthogonal() * (MEDIO_ATAJO + 0.4)
 	var cuerpo := StaticBody3D.new()
 	add_child(cuerpo)
-	var cajas: Array[Transform3D] = []
-	var colores: Array[Color] = []
-	# Piezas de 1 m para que las barreras cierren justo contra la calle.
-	var pasos := ceili(a.distance_to(b))
-	for i in pasos:
-		var desde := a.lerp(b, float(i) / pasos)
-		var hasta := a.lerp(b, float(i + 1) / pasos)
-		var medio := (desde + hasta) / 2.0
-		# Tierra y muros solo fuera de la calle principal.
-		if _distancia_al_centro(medio) >= MEDIO_ANCHO:
-			cajas.append(_caja_entre(desde, hasta, 0.03, MEDIO_ATAJO * 2.0))
-			colores.append(Color(0.5, 0.33, 0.18))
-		for s in [-1.0, 1.0]:
-			if _distancia_al_centro(medio + lado * s) < MEDIO_ANCHO + 0.4:
-				continue
-			var muro := _caja_entre(desde + lado * s, hasta + lado * s, 1.2, 0.8)
-			cajas.append(muro)
-			colores.append(Color(0.95, 0.55, 0.05))
-			_chocable(cuerpo, muro)
+	var cajas: Array[Transform3D] = [_caja_entre(a, b, 0.02, MEDIO_ATAJO * 2.0)]
+	var colores: Array[Color] = [Color(0.5, 0.33, 0.18)]
+	for s in [-1.0, 1.0]:
+		_franjas(cuerpo, cajas, colores, PackedVector2Array([a + lado * s, b + lado * s]), false,
+			[Color(0.95, 0.55, 0.05), Color(0.2, 0.2, 0.22)], 1.12, 0.7,
+			func(p: Vector2): return _distancia_al_centro(p) >= MEDIO_ANCHO + 0.45)
 	_crear_cajas(cajas, colores)
 
 
@@ -241,55 +277,11 @@ func _distancia_al_centro(p: Vector2) -> float:
 	return minima
 
 
-func _crear_rampas() -> void:
-	var trazado = Trazado.new(_centro)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.75, 0.05)
-	for centro: Vector2 in _paisaje.rampas:
-		var d: Vector2 = trazado.tangente(trazado.s_de(centro))
-		_rampas.append([centro, d])
-		# La cuña sube hacia su eje +X, que apunta en el sentido de la carrera.
-		var base := Basis(Vector3(d.x, 0, d.y), Vector3.UP, Vector3(-d.y, 0, d.x))
-		var cuerpo := StaticBody3D.new()
-		cuerpo.transform = Transform3D(base, Vector3(centro.x, 0, centro.y))
-		add_child(cuerpo)
-
-		var cuna := PrismMesh.new()
-		cuna.size = RAMPA
-		cuna.left_to_right = 1.0
-		var malla := MeshInstance3D.new()
-		malla.mesh = cuna
-		malla.material_override = material
-		malla.position.y = RAMPA.y / 2.0
-		cuerpo.add_child(malla)
-
-		var puntos := PackedVector3Array()
-		for z in [-RAMPA.z / 2.0, RAMPA.z / 2.0]:
-			puntos.append(Vector3(-RAMPA.x / 2.0, 0, z))
-			puntos.append(Vector3(RAMPA.x / 2.0, 0, z))
-			puntos.append(Vector3(RAMPA.x / 2.0, RAMPA.y, z))
-		var forma := ConvexPolygonShape3D.new()
-		forma.points = puntos
-		var colision := CollisionShape3D.new()
-		colision.shape = forma
-		cuerpo.add_child(colision)
-
-
-# Altura del suelo en un punto (la usan los rivales para subir las rampas).
-func altura(p: Vector2) -> float:
-	for rampa in _rampas:
-		var u: float = (p - rampa[0]).dot(rampa[1])
-		var v: float = (p - rampa[0]).dot(rampa[1].orthogonal())
-		if absf(u) <= RAMPA.x / 2.0 and absf(v) <= RAMPA.z / 2.0:
-			return (u / RAMPA.x + 0.5) * RAMPA.y
-	return 0.0
-
-
 # Caja apoyada en el suelo que va del punto a al punto b.
-func _caja_entre(a: Vector2, b: Vector2, alto: float, grosor: float) -> Transform3D:
+func _caja_entre(a: Vector2, b: Vector2, alto: float, grosor: float, extra := 0.2) -> Transform3D:
 	var direccion := b - a
 	var giro := atan2(direccion.x, direccion.y)
-	var base := Basis(Vector3.UP, giro) * Basis.from_scale(Vector3(grosor, alto, direccion.length() + 0.2))
+	var base := Basis(Vector3.UP, giro) * Basis.from_scale(Vector3(grosor, alto, direccion.length() + extra))
 	var medio := (a + b) / 2.0
 	return Transform3D(base, Vector3(medio.x, alto / 2.0, medio.y))
 
@@ -318,9 +310,15 @@ func _crear_cajas(cajas: Array[Transform3D], colores: Array[Color], brillan := f
 	add_child(nodo)
 
 
+const TERRENOS := {"ciudad": "asfalto", "nevado": "nieve", "sonora": "arena", "oaxaca": "arena",
+	"canon": "tierra", "volcan": "roca", "montana": "tierra"}
+
+
 func _pintar_suelo() -> void:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = _paisaje.suelo
+	var color: Color = _paisaje.suelo
+	if Datos.clima == "nevada":
+		color = color.lerp(Color(0.85, 0.88, 0.95), 0.6)
+	var material := Materiales.suelo(TERRENOS.get(_paisaje.id, "pasto"), color)
 	get_node("../Suelo/Malla").material_override = material
 
 
@@ -331,10 +329,11 @@ func _lugares(separacion: float, probabilidad: float, margen: float, semilla: in
 	var azar := RandomNumberGenerator.new()
 	azar.seed = semilla
 	var lugares: Array[Vector2] = []
-	var x := -110.0
-	while x <= 110.0:
-		var z := -110.0
-		while z <= 110.0:
+	var zona: Rect2 = _pista.limites.grow(45.0)
+	var x := zona.position.x
+	while x <= zona.end.x:
+		var z := zona.position.y
+		while z <= zona.end.y:
 			var p := Vector2(x, z) + Vector2(azar.randf_range(-3, 3), azar.randf_range(-3, 3))
 			if azar.randf() < probabilidad and _distancia_a_calle(p) > MEDIO_ANCHO + margen:
 				lugares.append(p)
@@ -389,15 +388,41 @@ func _rocas(lugares: Array[Vector2], color: Color) -> void:
 	_crear_cajas(cajas, colores)
 
 
-# Montañas lejanas; "punta" > 0 deja un cráter plano.
+# Montañas lejanas con barrancos, roca y nieve.
 func _montana(centro: Vector2, ancho: float, alto: float, color: Color, nieve: bool) -> void:
-	var cajas: Array[Transform3D] = [_pieza(Vector3(centro.x, alto / 2.0, centro.y), Vector3(ancho, alto, ancho))]
-	var colores: Array[Color] = [color]
-	_crear_cajas(cajas, colores, false, _cono(9, 0.08))
-	if nieve:
-		cajas = [_pieza(Vector3(centro.x, alto * 0.82, centro.y), Vector3(ancho * 0.425, alto * 0.37, ancho * 0.425))]
-		colores = [Color(0.97, 0.98, 1.0)]
-		_crear_cajas(cajas, colores, false, _cono(9, 0.195))
+	centro += Vector2(_pista.limites.get_center().x, _pista.limites.position.y + 85.0)
+	var nodo := MeshInstance3D.new()
+	nodo.mesh = Materiales.montana(int(ancho) % 7, color, nieve)
+	nodo.scale = Vector3(ancho * 1.15, alto, ancho * 1.15)
+	nodo.position = Vector3(centro.x, alto / 2.0 - 1.0, centro.y)
+	nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(nodo)
+
+
+# Postes con foco que se ven encendidos de noche o con mal tiempo.
+func _crear_postes() -> void:
+	var postes: Array[Transform3D] = []
+	var color_poste: Array[Color] = []
+	var focos: Array[Transform3D] = []
+	var color_foco: Array[Color] = []
+	var orilla := _orilla(1.0)
+	var recorrido := 0.0
+	for i in orilla.size():
+		recorrido += orilla[i].distance_to(orilla[i - 1])
+		if recorrido < 28.0:
+			continue
+		var fuera := (orilla[i] - _centro[i]).normalized()
+		var p := orilla[i] + fuera * 1.6
+		if _distancia_a_atajo(p) < 6.0:
+			continue
+		recorrido = 0.0
+		postes.append(_pieza(Vector3(p.x, 3.0, p.y), Vector3(0.25, 6.0, 0.25)))
+		color_poste.append(Color(0.2, 0.21, 0.24))
+		var q := p - fuera * 0.7
+		focos.append(_pieza(Vector3(q.x, 6.0, q.y), Vector3(0.7, 0.3, 0.7)))
+		color_foco.append(Color(1.0, 0.82, 0.45))
+	_crear_cajas(postes, color_poste)
+	_crear_cajas(focos, color_foco, Datos.HORARIOS[Datos.horario].noche or Datos.clima != "despejado")
 
 
 func _crear_nevado() -> void:
@@ -434,34 +459,165 @@ func _crear_desierto() -> void:
 
 
 func _crear_costa() -> void:
-	# Mar al este de la pista.
-	var mar: Array[Transform3D] = [_pieza(Vector3(250, 0.0, 0), Vector3(310, 0.3, 600))]
-	var azul: Array[Color] = [Color(0.05, 0.45, 0.7)]
-	_crear_cajas(mar, azul)
+	# Mar al oeste de la pista.
+	add_child(Materiales.agua(310.0, 700.0, Vector3(_pista.limites.position.x - 195.0, 0.7, _pista.limites.get_center().y)))
 
+	_palmas(_lugares(14.0, 0.6, 4.0, 42).filter(func(p): return p.x > _pista.limites.position.x - 36.0))
+	_rocas(_lugares(19.0, 0.35, 4.0, 43).filter(func(p): return p.x > _pista.limites.position.x - 36.0), Color(0.55, 0.5, 0.45))
+	_montana(Vector2(-280, -100), 250, 60, Color(0.2, 0.42, 0.25), false)
+
+
+# Cabañas de troncos con techo de dos aguas.
+func _cabanas(lugares: Array[Vector2]) -> void:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 55
+	var cajas: Array[Transform3D] = []
+	var colores: Array[Color] = []
+	var techos: Array[Transform3D] = []
+	var color_techo: Array[Color] = []
+	var ventanas: Array[Transform3D] = []
+	var color_ventana: Array[Color] = []
+	for p in lugares:
+		var giro := Basis(Vector3.UP, azar.randf() * TAU)
+		var base := Vector3(p.x, 0, p.y)
+		cajas.append(_pieza(base + Vector3.UP * 1.7, Vector3(6.0, 3.4, 4.6), giro))
+		colores.append(Color(0.48, 0.3, 0.16).darkened(azar.randf() * 0.2))
+		techos.append(_pieza(base + Vector3.UP * 4.5, Vector3(6.8, 2.2, 5.6), giro))
+		color_techo.append(Color(0.55, 0.14, 0.1))
+		cajas.append(_pieza(base + Vector3(0, 1.1, 0) + giro.z * 2.33, Vector3(1.2, 2.2, 0.1), giro))
+		colores.append(Color(0.22, 0.13, 0.07))
+		cajas.append(_pieza(base + Vector3(0, 4.8, 0) + giro.x * 1.9, Vector3(0.7, 2.0, 0.7), giro))
+		colores.append(Color(0.35, 0.34, 0.33))
+		for lado in [-1.9, 1.9]:
+			ventanas.append(_pieza(base + Vector3(0, 1.9, 0) + giro.z * 2.33 + giro.x * lado, Vector3(1.0, 1.0, 0.1), giro))
+			color_ventana.append(Color(1.0, 0.85, 0.45))
+	_crear_cajas(cajas, colores)
+	_crear_cajas(techos, color_techo, false, PrismMesh.new())
+	_crear_cajas(ventanas, color_ventana, true)
+
+
+func _crear_bosque() -> void:
+	_cabanas(_lugares(34.0, 0.5, 9.0, 53))
+	_arboles(_lugares(8.0, 0.75, 4.0, 51), Color(0.12, 0.4, 0.16), false)
+	_rocas(_lugares(23.0, 0.35, 4.0, 52), Color(0.45, 0.44, 0.4))
+	_montana(Vector2(100, -310), 300, 75, Color(0.14, 0.3, 0.22), false)
+
+
+func _palmas(lugares: Array) -> void:
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 41
 	var troncos: Array[Transform3D] = []
 	var color_tronco: Array[Color] = []
 	var hojas: Array[Transform3D] = []
 	var color_hoja: Array[Color] = []
-	for p in _lugares(14.0, 0.6, 4.0, 42):
-		if p.x > 90.0:
-			continue
+	for p: Vector2 in lugares:
 		var alto := azar.randf_range(5.0, 8.0)
-		troncos.append(_pieza(Vector3(p.x, alto / 2.0, p.y), Vector3(0.8, alto, 0.8)))
-		color_tronco.append(Color(0.55, 0.38, 0.2))
-		for k in 6:
-			var giro := Basis(Vector3.UP, k * TAU / 6.0) * Basis(Vector3.BACK, -0.3)
-			hojas.append(_pieza(Vector3(p.x, alto, p.y) + giro.x * 1.6, Vector3(3.4, 0.15, 1.0), giro))
-			color_hoja.append(Color(0.14, 0.55, 0.25))
-	_crear_cajas(troncos, color_tronco, false, _cono(6, 0.3))
-	_crear_cajas(hojas, color_hoja)
-	_rocas(_lugares(19.0, 0.35, 4.0, 43).filter(func(p): return p.x < 90.0), Color(0.55, 0.5, 0.45))
-	_montana(Vector2(-280, -100), 250, 60, Color(0.2, 0.42, 0.25), false)
+		# Tronco en tres partes, un poco inclinado.
+		var inclina := Vector3(azar.randf_range(-0.5, 0.5), 0.0, azar.randf_range(-0.5, 0.5))
+		var pie := Vector3(p.x, 0.0, p.y)
+		for k in 3:
+			var u := (k + 0.5) / 3.0
+			troncos.append(_pieza(pie + inclina * u * u * 2.0 + Vector3.UP * alto * u,
+				Vector3(0.7 - k * 0.12, alto / 3.0 + 0.2, 0.7 - k * 0.12)))
+			color_tronco.append(Color(0.55, 0.38, 0.2).darkened(k % 2 * 0.15))
+		var copa := pie + inclina * 2.0 + Vector3.UP * alto
+		for k in 10:
+			var giro := Basis(Vector3.UP, k * TAU / 10.0 + azar.randf() * 0.3) * Basis(Vector3.BACK, azar.randf_range(-0.15, 0.45))
+			hojas.append(_pieza(copa, Vector3.ONE * azar.randf_range(3.2, 4.4), giro))
+			color_hoja.append(Color(0.14, 0.55, 0.25).darkened(azar.randf() * 0.2))
+	_crear_cajas(troncos, color_tronco, false, _cono(8, 0.4))
+	var varias := MultiMesh.new()
+	varias.transform_format = MultiMesh.TRANSFORM_3D
+	varias.use_colors = true
+	varias.mesh = Materiales.hoja()
+	varias.instance_count = hojas.size()
+	for i in hojas.size():
+		varias.set_instance_transform(i, hojas[i])
+		varias.set_instance_color(i, color_hoja[i])
+	var nodo := MultiMeshInstance3D.new()
+	nodo.multimesh = varias
+	add_child(nodo)
 
 
-func _crear_bosque() -> void:
-	_arboles(_lugares(8.0, 0.75, 4.0, 51), Color(0.12, 0.4, 0.16), false)
-	_rocas(_lugares(23.0, 0.35, 4.0, 52), Color(0.45, 0.44, 0.4))
-	_montana(Vector2(100, -310), 300, 75, Color(0.14, 0.3, 0.22), false)
+func _crear_montana() -> void:
+	_arboles(_lugares(12.0, 0.45, 4.0, 61), Color(0.14, 0.34, 0.2), false)
+	_rocas(_lugares(9.0, 0.45, 4.0, 62), Color(0.5, 0.48, 0.45))
+	for x in [-280, -110, 90, 260]:
+		_montana(Vector2(x, -290), 230, 90 + absi(x) % 70, Color(0.34, 0.33, 0.36), true)
+
+
+func _crear_selva() -> void:
+	_arboles(_lugares(10.0, 0.7, 4.0, 71), Color(0.07, 0.36, 0.14), false)
+	_palmas(_lugares(13.0, 0.55, 4.0, 72))
+	_rocas(_lugares(21.0, 0.4, 4.0, 73), Color(0.36, 0.42, 0.3))
+	_montana(Vector2(-90, -300), 280, 70, Color(0.08, 0.24, 0.12), false)
+
+
+# Paredes de roca roja en capas.
+func _crear_canon() -> void:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 81
+	var cajas: Array[Transform3D] = []
+	var colores: Array[Color] = []
+	for p in _lugares(13.0, 0.6, 9.0, 82):
+		var y := 0.0
+		var ancho := azar.randf_range(7.0, 11.0)
+		for capa in azar.randi_range(2, 4):
+			var alto := azar.randf_range(2.0, 4.0)
+			cajas.append(_pieza(Vector3(p.x, y + alto / 2.0, p.y), Vector3(ancho, alto, ancho)))
+			colores.append(Color(0.72, 0.34, 0.18) if capa % 2 == 0 else Color(0.85, 0.52, 0.28))
+			y += alto
+			ancho *= 0.8
+	_crear_cajas(cajas, colores)
+	_rocas(_lugares(12.0, 0.3, 4.0, 83), Color(0.6, 0.3, 0.18))
+
+
+func _crear_volcan() -> void:
+	_rocas(_lugares(8.0, 0.55, 4.0, 91), Color(0.24, 0.2, 0.2))
+	# Charcos de lava que brillan.
+	var lava: Array[Transform3D] = []
+	var color_lava: Array[Color] = []
+	for p in _lugares(22.0, 0.6, 7.0, 92):
+		lava.append(_pieza(Vector3(p.x, 0.03, p.y), Vector3(7.0, 0.05, 7.0)))
+		color_lava.append(Color(1.0, 0.38, 0.03))
+	_crear_cajas(lava, color_lava, true, _cono(9, 0.45))
+	_montana(Vector2(60, -300), 300, 120, Color(0.17, 0.13, 0.13), false)
+	var boca := MeshInstance3D.new()
+	var esfera := SphereMesh.new()
+	esfera.radius = 9.0
+	esfera.height = 10.0
+	boca.mesh = esfera
+	var fuego := StandardMaterial3D.new()
+	fuego.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fuego.albedo_color = Color(1.0, 0.42, 0.04)
+	fuego.disable_fog = true
+	boca.material_override = fuego
+	boca.position = Vector3(60 + _pista.limites.get_center().x, 116.0, -300 + _pista.limites.position.y + 85.0)
+	add_child(boca)
+
+
+# Gradas con público y torres de luz.
+func _crear_autodromo() -> void:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 101
+	var cajas: Array[Transform3D] = []
+	var colores: Array[Color] = []
+	for p in _lugares(17.0, 0.5, 9.0, 102):
+		for fila in 3:
+			var z := p.y + fila * 1.6
+			cajas.append(_pieza(Vector3(p.x, 0.6 + fila * 0.6, z), Vector3(11.0, 1.2 + fila * 1.2, 1.6)))
+			colores.append(Color(0.6, 0.62, 0.66))
+			for lugar in 8:
+				cajas.append(_pieza(Vector3(p.x - 4.6 + lugar * 1.3, 1.7 + fila * 1.2, z), Vector3(0.6, 0.9, 0.6)))
+				colores.append(COLORES_FACHADA[azar.randi() % COLORES_FACHADA.size()])
+	for p in _lugares(34.0, 0.7, 4.0, 103):
+		cajas.append(_pieza(Vector3(p.x, 6.0, p.y), Vector3(0.4, 12.0, 0.4)))
+		colores.append(Color(0.3, 0.3, 0.32))
+		cajas.append(_pieza(Vector3(p.x, 12.3, p.y), Vector3(2.4, 0.8, 0.8)))
+		colores.append(Color(1.0, 0.95, 0.75))
+	_crear_cajas(cajas, colores)
+
+
+# Ya no hay rampas: el piso es plano.
+func altura(_p: Vector2) -> float:
+	return 0.0

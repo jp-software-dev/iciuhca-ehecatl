@@ -26,10 +26,10 @@ albedo_color = Color(0.04, 0.04, 0.04, 1)
 
 [sub_resource type="BoxMesh" id="suelo"]
 material = SubResource("m_suelo")
-size = Vector3(240, 1, 240)
+size = Vector3(560, 1, 560)
 
 [sub_resource type="BoxShape3D" id="s_suelo"]
-size = Vector3(240, 1, 240)
+size = Vector3(560, 1, 560)
 
 [sub_resource type="BoxMesh" id="carro"]
 material = SubResource("m_auto")
