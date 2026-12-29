@@ -6,7 +6,7 @@ const VIDA_BASE := 70
 const MISILES_MAXIMOS := 10
 const COLOR_ALIADO := [Color(0.1, 0.45, 0.95), Color(0.1, 0.7, 0.75), Color(0.2, 0.65, 0.3), Color(0.85, 0.85, 0.9)]
 const COLOR_ENEMIGO := Color(0.75, 0.1, 0.08)
-const FORMACION: Array[Vector3] = [Vector3(-16, 1, 10), Vector3(16, 1, 10), Vector3(-32, 3, 22), Vector3(32, 3, 22)]
+const FORMACION: Array[Vector3] = [Vector3(-11, 0, -9), Vector3(11, 0, -9), Vector3(-22, 2, -18), Vector3(22, 2, -18)]
 
 
 class Nave extends Node3D:
