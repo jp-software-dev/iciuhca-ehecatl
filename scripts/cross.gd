@@ -9,7 +9,7 @@ const GRAVEDAD := 22.0
 # Cuánto despega cada uno al salir de una rampa.
 const SALTO_MOTO := 1.3
 const SALTO_4X4 := 0.7
-const PREMIOS := [150, 100, 60, 30]
+const PREMIOS := [110, 75, 50, 25]
 const NOMBRES: Array[String] = ["Ráfaga", "Granizo", "Sombra"]
 
 
@@ -48,6 +48,7 @@ class Vehiculo extends CharacterBody3D:
 	var alto := 0.0          # máxima altura del salto
 	var llegada := 0.0
 	var fuerte := false      # el rival que en esta carrera sí puede ganarte
+	var usa_nitro := false
 	var nombre := ""
 	var ruedas: Array = []
 	var hundido := 0.0       # suspensión
@@ -55,6 +56,7 @@ class Vehiculo extends CharacterBody3D:
 
 
 var moto := true
+var _nivel_salida := 0
 var _fase := 0.0          # cambia las curvas y lomas en cada partida
 var _salto := 65.0       # metros entre rampas
 var _llamas: Array[MeshInstance3D] = []
@@ -80,8 +82,9 @@ var giro_derrape := 1.4
 func _ready() -> void:
 	Datos.cargar_progreso()
 	moto = Datos.modo_cross == "moto"
+	_nivel_salida = _nivel()
 	_fase = randf() * TAU
-	_salto = randf_range(55.0, 80.0)
+	_salto = randf_range(55.0, 80.0) - mini(_nivel(), 15)
 	_lugar = Datos.lugar_nuevo(SUELOS.keys())
 	_hora = randi() % Datos.HORARIOS.size()
 	var clima := Datos.clima_para(_lugar)
@@ -120,12 +123,13 @@ func _ready() -> void:
 	jugador.add_child(Sonido.new())
 	var colores := [Color(0.1, 0.45, 0.95), Color(0.95, 0.4, 0.05), Color(0.6, 0.15, 0.75)]
 	var tuya: float = ajustes.velocidad_maxima
-	var factores := Datos.factores_rivales(3, randf())
+	var factores := Datos.factores_rivales(3, clampf(_nivel() / 25.0, 0.0, 1.0))
 	for k in 3:
 		var rival := _crear_vehiculo(Datos.AUTOS[i].tipo, colores[k], [2.0, -5.0, 5.0][k])
 		# Se miden contra tu vehículo con mejoras; a veces uno sale fuerte.
-		rival.velocidad_maxima = tuya * factores[k][0]
+		rival.velocidad_maxima = tuya * factores[k][0]   # sube con tus mejoras
 		rival.fuerte = factores[k][1]
+		rival.usa_nitro = rival.fuerte or randf() < 0.3
 		rival.nombre = NOMBRES[k]
 		if Datos.HORARIOS[_hora].noche:
 			Efectos.haces(rival, -1.4, 0.0 if moto else 0.65)
@@ -149,11 +153,15 @@ func _ready() -> void:
 		var llama := _bloque(jugador, Vector3(0.3, 0.3, 1.4), Vector3(x, 0.15, 2.3), Datos.color_estela(), true)
 		llama.visible = false
 		_llamas.append(llama)
-	_avisar("MOTOCROSS" if moto else "MONTAÑA 4x4", 1.0)
+	_avisar("NIVEL %d" % (_nivel() + 1), 1.0)
 	_seguir(100.0)
 
 
 # ---------- La pista ----------
+func _nivel() -> int:
+	return Datos.nivel_moto if moto else Datos.nivel_4x4
+
+
 func centro(s: float) -> float:
 	var curva := sin(s * 0.011 + _fase) * 16.0 + sin(s * 0.029 + _fase * 2.0) * 7.0
 	return curva * clampf((s - 30.0) / 60.0, 0.0, 1.0)
@@ -379,7 +387,9 @@ func _physics_process(delta: float) -> void:
 			if piedra.x > r.s and piedra.x - r.s < 22.0 and absf(piedra.y - meta) < 2.5:
 				meta = piedra.y + (-3.0 if piedra.y > 0.0 else 3.0)
 		var quiere := r.rapidez < r.velocidad_maxima * clampf(1.0 - (r.s - jugador.s) * 0.0015, 0.99 if r.fuerte else 0.94, 1.04)
-		_mover(r, delta, quiere, false, clampf(meta - r.x, -1.0, 1.0), false, false, false)
+		# Algunos sueltan ráfagas de nitro en tramos sueltos.
+		var rafaga := r.usa_nitro and fposmod(tiempo + k * 3.7, 11.0) < (2.0 if r.fuerte else 1.2)
+		_mover(r, delta, quiere or rafaga, false, clampf(meta - r.x, -1.0, 1.0), false, rafaga, false)
 
 	_seguir(delta)
 	for v in [jugador] + rivales:
@@ -398,13 +408,38 @@ func _physics_process(delta: float) -> void:
 		if (r.llegada > 0.0 and (jugador.llegada == 0.0 or r.llegada < jugador.llegada)) or (r.llegada == 0.0 and jugador.llegada == 0.0 and r.s > jugador.s):
 			lugar += 1
 	_marcador.titulo = "%d.°" % lugar
-	_marcador.subtitulo = "Motocross" if moto else "Montaña 4x4"
+	_marcador.subtitulo = "Nivel %d" % (_nivel_salida + 1)
 	_marcador.filas = [["Meta", "%d m" % maxi(0, int(LARGO - jugador.s))], ["Tiempo", "%.1f s" % maxf(tiempo, 0.0)],
 		["Puntos", str(puntos)], ["Recorrido", jugador.s / LARGO, Color(1.0, 0.65, 0.1)]]
+	_marcador.lista = _posiciones()
 	_marcador.grande = "%d km/h" % roundi(jugador.rapidez * 3.6)
 	_marcador.barras = [["Nitro", jugador.nitro, Color(1.0, 0.35, 0.3) if jugador.agotado else Color(0.3, 0.75, 1.0)]]
 	if jugador.llegada > 0.0 and not terminado:
-		_terminar("%d.° lugar" % lugar, "Puntos de saltos: %d" % puntos, PREMIOS[lugar - 1] + puntos / 40, lugar)
+		# Entre los dos primeros se pasa de nivel.
+		var pasa := lugar <= 2
+		if pasa:
+			if moto:
+				Datos.nivel_moto += 1
+			else:
+				Datos.nivel_4x4 += 1
+		_terminar("%d.° lugar" % lugar, "Puntos de saltos: %d%s" % [puntos, "" if pasa else "\nQueda entre los 2 primeros para subir de nivel"],
+			PREMIOS[lugar - 1] + _nivel_salida * 4 + mini(puntos / 100, 80), lugar, "Siguiente nivel" if pasa else "Reintentar")
+
+
+# La misma lista de posiciones que en las carreras.
+func _posiciones() -> Array:
+	var todos: Array = [jugador] + rivales
+	todos.sort_custom(func(a, b):
+		if (a.llegada > 0.0) != (b.llegada > 0.0):
+			return a.llegada > 0.0
+		return a.llegada < b.llegada if a.llegada > 0.0 else a.s > b.s)
+	var lista := []
+	for i in todos.size():
+		var nombre: String = todos[i].nombre
+		if todos[i] == jugador:
+			nombre = (Datos.nombre if Datos.nombre else "TÚ") + "  ◄"
+		lista.append("%d.  %s" % [i + 1, nombre])
+	return lista
 
 
 func _mover(v: Vehiculo, delta: float, gas: bool, freno: bool, lado: float, pirueta: bool, turbo: bool, es_jugador: bool) -> void:

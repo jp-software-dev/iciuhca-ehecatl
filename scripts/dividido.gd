@@ -4,28 +4,43 @@ extends Control
 # J1: WASD, Espacio (derrape), Shift (nitro). J2: flechas, Enter, Ctrl derecho.
 const Datos := preload("res://scripts/datos.gd")
 const Modelos := preload("res://scripts/modelos.gd")
+const Marcador := preload("res://scripts/marcador.gd")
+const Pausa := preload("res://scripts/pausa.gd")
 const Animacion := preload("res://scripts/animacion.gd")
 const Trazado := preload("res://scripts/trazado.gd")
 const Camara := preload("res://scripts/camara.gd")
 const Sonido := preload("res://scripts/sonido.gd")
-const MENU := "res://escenas/menu.tscn"
 const VUELTAS := 3
+const Elegir := preload("res://scripts/elegir.gd")
+
+static var elegidos: Array = []   # vehículo de cada jugador
 
 var autos: Array[CharacterBody3D] = []
 var _llamas: Array[MeshInstance3D] = []   # fuego del nitro del jugador 2
 var _trazado: RefCounted
 var _avance := [0.0, 0.0]     # metros recorridos desde la salida
 var _anterior := [0.0, 0.0]
-var _letreros: Array[Label] = []
+var _letreros: Array[Control] = []
 var _centro: Label
+var _mitades: Array[SubViewportContainer] = []
+var _pausa: CanvasLayer
 var tiempo := -3.0
 var ganador := -1
 
 
 func _ready() -> void:
 	Datos.cargar_progreso()
-	Datos.preparar_contrarreloj()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	if elegidos.is_empty():
+		set_physics_process(false)
+		var selector := Elegir.new()
+		selector.listo.connect(func(los_dos: Array):
+			elegidos = los_dos
+			get_tree().reload_current_scene())
+		add_child(selector)
+		return
+	Datos.preparar_contrarreloj()
+	Datos.auto = elegidos[0]
 	var mitades := HBoxContainer.new()
 	mitades.add_theme_constant_override("separation", 6)
 	add_child(mitades)
@@ -41,6 +56,7 @@ func _ready() -> void:
 		mundo.audio_listener_enable_3d = i == 0
 		caja.add_child(mundo)
 		mundos.append(mundo)
+		_mitades.append(caja)
 
 	# La pista vive en la primera mitad; la segunda mira el mismo mundo.
 	var pista: Node3D = load("res://escenas/pista.tscn").instantiate()
@@ -50,6 +66,11 @@ func _ready() -> void:
 	for capa in pista.find_children("*", "CanvasLayer", true, false):
 		capa.visible = false
 	pista.process_mode = Node.PROCESS_MODE_PAUSABLE
+	# La pausa es una sola, la de esta pantalla.
+	for hijo in pista.get_children():
+		if hijo.get_script() == Pausa:
+			pista.remove_child(hijo)
+			hijo.free()
 	_trazado = Trazado.new(pista.get_node("Ciudad").linea_central())
 
 	var uno: CharacterBody3D = pista.get_node("Auto")
@@ -59,11 +80,16 @@ func _ready() -> void:
 			dos.remove_child(hijo)
 			hijo.free()
 	pista.add_child(dos)
-	for propiedad in ["velocidad_maxima", "aceleracion", "frenado", "giro", "agarre", "agarre_derrape", "giro_derrape"]:
-		dos.set(propiedad, uno.get(propiedad))
+	# El jugador 2 usa su vehículo, con las mejoras que tenga.
+	var otro: int = elegidos[1]
+	var de_fabrica: CharacterBody3D = uno.get_script().new()
+	for propiedad in ["velocidad_maxima", "aceleracion", "frenado", "giro", "agarre", "agarre_derrape",
+			"giro_derrape", "gasto_nitro", "recarga_nitro"]:
+		dos.set(propiedad, Datos.valor(otro, propiedad, de_fabrica.get(propiedad)))
+	de_fabrica.free()
 	var pintura := StandardMaterial3D.new()
 	pintura.albedo_color = Color(0.1, 0.45, 0.95) if Datos.color_de(Datos.auto).b < 0.6 else Color(0.95, 0.6, 0.05)
-	Modelos.armar(dos, Datos.AUTOS[Datos.auto].tipo, pintura, Datos.variante(Datos.auto))
+	Modelos.armar(dos, Datos.AUTOS[otro].tipo, pintura, Datos.variante(otro))
 	dos.add_child(Animacion.new())
 	# El jugador 2 lleva su motor, sus llamas y sus faros, igual que el 1.
 	dos.add_child(Sonido.new())
@@ -103,23 +129,25 @@ func _ready() -> void:
 	_crear_letreros()
 
 
+# Cada mitad lleva el mismo marcador que las carreras.
 func _crear_letreros() -> void:
 	for i in 2:
-		var l := _letrero(24)
-		l.set_anchors_and_offsets_preset(PRESET_TOP_LEFT if i == 0 else PRESET_TOP_RIGHT)
-		l.position = Vector2(16 if i == 0 else size.x - 260, 12)
-		l.custom_minimum_size.x = 240
-		_letreros.append(l)
+		var m := Marcador.new()
+		m.compacto = true
+		_mitades[i].add_child(m)
+		_letreros.append(m)
 	_centro = _letrero(60)
 	_centro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_centro.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
 	_centro.offset_top = 150
-	var salir := Button.new()
-	salir.text = "Menú (Esc)"
-	salir.focus_mode = FOCUS_NONE
-	salir.pressed.connect(_salir)
-	add_child(salir)
-	salir.set_anchors_and_offsets_preset(PRESET_CENTER_TOP, PRESET_MODE_MINSIZE, 10)
+	_pausa = Pausa.new()
+	_pausa.boton_al_centro = true
+	_pausa.reiniciar_texto = "Reiniciar carrera"
+	add_child(_pausa)
+	_pausa.boton("Cambiar vehículos", func():
+		elegidos = []
+		get_tree().paused = false
+		get_tree().reload_current_scene())
 
 
 func _letrero(tamano: int) -> Label:
@@ -151,9 +179,17 @@ func _physics_process(delta: float) -> void:
 			_ganar(i)
 	for i in 2:
 		var vuelta := clampi(int(_avance[i] / _trazado.largo) + 1, 1, VUELTAS)
-		_letreros[i].text = "Jugador %d  ·  %d.°\nVuelta %d/%d\n%d km/h  Nitro %d%%" % [i + 1,
-			1 if _avance[i] >= _avance[1 - i] else 2, vuelta, VUELTAS,
-			roundi(Vector2(autos[i].velocity.x, autos[i].velocity.z).length() * 3.6), roundi(autos[i].nitro * 100.0)]
+		var lugar := 1 if _avance[i] >= _avance[1 - i] else 2
+		var primero := 0 if _avance[0] >= _avance[1] else 1
+		var m: Control = _letreros[i]
+		m.titulo = "%d.°" % lugar
+		m.subtitulo = "Jugador %d" % (i + 1)
+		m.filas = [["Vuelta", "%d/%d" % [vuelta, VUELTAS]], ["Tiempo", "%.1f s" % maxf(tiempo, 0.0)],
+			["Ventaja", "%+d m" % roundi(_avance[i] - _avance[1 - i])]]
+		m.lista = ["1.  Jugador %d%s" % [primero + 1, "  ◄" if primero == i else ""],
+			"2.  Jugador %d%s" % [2 - primero, "  ◄" if primero != i else ""]]
+		m.grande = "%d km/h" % roundi(Vector2(autos[i].velocity.x, autos[i].velocity.z).length() * 3.6)
+		m.barras = [["Nitro", autos[i].nitro, Color(1.0, 0.35, 0.3) if autos[i].agotado else Color(0.3, 0.75, 1.0)]]
 
 
 func _ganar(i: int) -> void:
@@ -164,12 +200,6 @@ func _ganar(i: int) -> void:
 		auto.velocity = Vector3.ZERO
 
 
-func _salir() -> void:
-	get_tree().change_scene_to_file(MENU)
-
-
 func _unhandled_input(evento: InputEvent) -> void:
-	if evento.is_action_pressed("ui_cancel"):
-		_salir()
-	elif ganador >= 0 and evento.is_action_pressed("ui_accept"):
+	if ganador >= 0 and evento.is_action_pressed("ui_accept"):
 		get_tree().reload_current_scene()

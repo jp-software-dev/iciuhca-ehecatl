@@ -259,7 +259,7 @@ static var auto := 0
 
 # ---------- Campeonato: copas de 10 niveles, sin fin ----------
 const NIVELES_POR_PAISAJE := 10
-const PREMIOS := [100, 70, 50, 20, 20, 20]   # monedas según el lugar
+const PREMIOS := [120, 80, 55, 25, 20, 15]   # monedas según el lugar, más 4 por nivel
 
 const PUNTOS_COPA := [10, 7, 5]   # solo se avanza del 1.° al 3.°
 const BONO_COPA := [500, 300, 150]
@@ -317,9 +317,9 @@ static func generar_pista(numero: int, celdas: int) -> void:
 static func preparar_carrera() -> void:
 	carrera = true
 	nivel_actual = nivel
-	# Cada nivel tiene su propia pista y va creciendo poco a poco.
+	# Pista nueva en cada carrera (también al repetir), más larga según el nivel.
 	@warning_ignore("integer_division")
-	generar_pista(hash([semilla, nivel]), clampi(5 + nivel / 3, 5, 13))
+	generar_pista(randi(), clampi(5 + nivel / 3 + randi_range(-1, 1), 5, 13))
 	paisaje = paisaje_de(nivel_actual)
 	auto = auto_de[clase_de(nivel_actual)]
 	horario = randi() % HORARIOS.size()
@@ -399,6 +399,8 @@ static func cargar_progreso() -> void:
 	puesto = clampi(archivo.get_value("tienda", "puesto", 0), 0, AUTOS.size() - 1)
 	nivel_aire = archivo.get_value("campeonato", "nivel_aire", 0)
 	nivel_heli = archivo.get_value("campeonato", "nivel_heli", 0)
+	nivel_moto = archivo.get_value("campeonato", "nivel_moto", 0)
+	nivel_4x4 = archivo.get_value("campeonato", "nivel_4x4", 0)
 	var guardados: Dictionary = archivo.get_value("tienda", "auto_de", {})
 	auto_de = AUTO_INICIAL.duplicate()
 	for clase in auto_de:
@@ -429,6 +431,8 @@ static func guardar_progreso() -> void:
 	archivo.set_value("tienda", "puesto", puesto)
 	archivo.set_value("campeonato", "nivel_aire", nivel_aire)
 	archivo.set_value("campeonato", "nivel_heli", nivel_heli)
+	archivo.set_value("campeonato", "nivel_moto", nivel_moto)
+	archivo.set_value("campeonato", "nivel_4x4", nivel_4x4)
 	var error := archivo.save(ruta_progreso)
 	if error != OK:
 		push_warning("No se pudo guardar el progreso: %s" % error_string(error))
@@ -505,8 +509,9 @@ static func factores_rivales(cuantos: int, dificultad: float) -> Array:
 	var lista := []
 	for k in cuantos:
 		lista.append([randf_range(0.86, 0.93) + dificultad * 0.05, false])
-	if randf() < lerpf(0.2, 0.35, dificultad):
-		lista[randi() % cuantos] = [randf_range(1.04, 1.08), true]
+	# Que te gane un rival es la excepción: todo va a tu favor.
+	if randf() < lerpf(0.12, 0.25, dificultad):
+		lista[randi() % cuantos] = [randf_range(1.03, 1.07), true]
 	return lista
 
 
@@ -524,6 +529,16 @@ static func lugar_nuevo(lugares: Array) -> String:
 
 static var nivel_aire := 0   # misiones ganadas con jets
 static var nivel_heli := 0   # misiones ganadas con helicópteros
+static var nivel_moto := 0   # carreras de motocross ganadas
+static var nivel_4x4 := 0    # carreras de montaña ganadas
+
+
+# Cuántos niveles de mejora lleva un vehículo (los enemigos aéreos suben un poco con ellos).
+static func mejoras_totales(i: int) -> int:
+	var total := 0
+	for m in mejoras_de(i):
+		total += nivel_mejora(i, m)
+	return total
 
 
 static func color_estela() -> Color:

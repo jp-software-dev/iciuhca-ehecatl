@@ -9,11 +9,13 @@ const Trofeo := preload("res://scripts/trofeo.gd")
 const Ambiente := preload("res://scripts/ambiente.gd")
 const Materiales := preload("res://scripts/materiales.gd")
 const Marcador := preload("res://scripts/marcador.gd")
+const Pausa := preload("res://scripts/pausa.gd")
 const MENU := "res://escenas/menu.tscn"
 
 var terminado := false
 var camara: Camera3D
 var _marcador: Control
+var _pausa: CanvasLayer
 var _aviso: Label
 var _capa: CanvasLayer
 var _quita_aviso := 0.0
@@ -91,12 +93,8 @@ func _crear_interfaz(letreros: Dictionary) -> void:
 	_aviso.offset_top = 120
 	_aviso.offset_bottom = 200
 
-	var salir := Button.new()
-	salir.text = "Menú (Esc)"
-	salir.focus_mode = Control.FOCUS_NONE
-	salir.pressed.connect(_salir)
-	_capa.add_child(salir)
-	salir.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
+	_pausa = Pausa.new()
+	add_child(_pausa)
 
 	var tactil := Tactil.new()
 	tactil.textos = letreros
@@ -135,6 +133,7 @@ func _terminar(titulo: String, detalle: String, premio: int, lugar := 0, siguien
 	if terminado:
 		return
 	terminado = true
+	_pausa.terminada = true
 	_aviso.text = ""
 	Datos.monedas += premio
 	if lugar >= 1 and lugar <= 3:
@@ -169,13 +168,3 @@ func _terminar(titulo: String, detalle: String, premio: int, lugar := 0, siguien
 
 func _salir() -> void:
 	get_tree().change_scene_to_file(MENU)
-
-
-func _unhandled_input(evento: InputEvent) -> void:
-	if evento.is_action_pressed("ui_cancel"):
-		_salir()
-
-
-func _notification(que: int) -> void:
-	if que == NOTIFICATION_WM_GO_BACK_REQUEST:
-		_salir()

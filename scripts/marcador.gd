@@ -9,8 +9,9 @@ var lista: Array = []       # derecha, debajo: posiciones
 var grande := ""            # abajo: velocidad o arma
 var chico := ""             # abajo, encima de lo grande
 var barras: Array = []      # abajo: [nombre, 0..1, color]
+var compacto := false       # media pantalla: paneles más angostos
 
-const FONDO := Color(0.03, 0.05, 0.11, 0.62)
+const FONDO := Color(0.03, 0.05, 0.11, 0.33)
 const NARANJA := Color(1.0, 0.65, 0.1)
 const GRIS := Color(0.72, 0.8, 0.92)
 
@@ -36,7 +37,7 @@ func _draw() -> void:
 		if subtitulo:
 			_texto(Vector2(30, 88), subtitulo, 17, GRIS)
 	if filas or lista:
-		var ancho := 250.0
+		var ancho := 186.0 if compacto else 250.0
 		var x := size.x - ancho - 14.0
 		var y := 62.0    # debajo del botón de pausa o menú
 		var alto := filas.size() * 26.0 + 16.0 + (lista.size() * 21.0 + 10.0 if lista else 0.0)
@@ -45,7 +46,7 @@ func _draw() -> void:
 		for fila in filas:
 			_texto(Vector2(x + 14, y + 19), fila[0], 15, GRIS)
 			if fila.size() > 2:
-				_barra(Rect2(x + 128, y + 9, 108, 10), fila[1], fila[2])
+				_barra(Rect2(x + ancho * 0.5, y + 9, ancho * 0.5 - 14, 10), fila[1], fila[2])
 			else:
 				var escrito := str(fila[1])
 				_texto(Vector2(x + ancho - 14 - _medir(escrito, 17), y + 19), escrito, 17, Color.WHITE)
@@ -57,7 +58,7 @@ func _draw() -> void:
 				y += 21.0
 				_texto(Vector2(x + 14, y - 3), renglon, 15, NARANJA if renglon.ends_with("◄") else Color(1, 1, 1, 0.82))
 	if grande or barras:
-		var ancho := 300.0
+		var ancho := 250.0 if compacto else 300.0
 		var alto := 58.0 + (20.0 if chico else 0.0) + barras.size() * 20.0
 		var caja := Rect2((size.x - ancho) / 2.0, size.y - alto - 12.0, ancho, alto)
 		_panel(caja)
@@ -90,5 +91,5 @@ func _medir(texto: String, tamano: int) -> float:
 
 func _texto(donde: Vector2, texto: String, tamano: int, color: Color) -> void:
 	var fuente := ThemeDB.fallback_font
-	draw_string_outline(fuente, donde, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamano, 4, Color(0, 0, 0, 0.8))
+	draw_string_outline(fuente, donde, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamano, 5, Color(0, 0, 0, 0.9))
 	draw_string(fuente, donde, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamano, color)

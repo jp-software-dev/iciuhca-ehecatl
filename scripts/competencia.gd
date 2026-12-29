@@ -61,7 +61,9 @@ func preparar(pista: Node3D) -> void:
 		rival.habilidad = 1.0 if rival.fuerte else clampf(randf_range(0.2, 0.7) + Datos.nivel_actual * 0.008, 0.0, 0.9)
 		rival.velocidad_maxima = tuya * factores[i][0]
 		# Cada quien se anima distinto a usar el atajo.
-		rival.probabilidad_atajo = 0.45 if rival.fuerte else randf_range(0.08, 0.3)
+		rival.probabilidad_atajo = 0.25 if rival.fuerte else randf_range(0.03, 0.15)
+		# No todos se animan a usar el nitro.
+		rival.usa_nitro = rival.fuerte or randf() < 0.35
 		if Datos.HORARIOS[Datos.horario].noche:
 			Efectos.haces(rival)
 		pista.add_child(rival)
@@ -179,7 +181,7 @@ func tabla() -> String:
 
 func _terminar() -> void:
 	acabada = true
-	var premio: int = Datos.PREMIOS[lugar - 1]
+	var premio: int = Datos.PREMIOS[lugar - 1] + Datos.nivel_actual * 4
 	Datos.monedas += premio
 	if lugar <= 3:
 		Datos.trofeos[lugar - 1] += 1

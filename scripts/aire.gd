@@ -143,7 +143,8 @@ func _sortear_dificultad() -> void:
 	elif suerte > 0.25:
 		elegida = ["Normal", 1.0]
 	_dificultad = elegida[0]
-	_fuerza = elegida[1] * (1.0 + mini(_nivel(), 30) * 0.035)
+	_fuerza = elegida[1] * (1.0 + mini(_nivel(), 30) * 0.035
+		+ Datos.mejoras_totales(Datos.auto_de[Datos.modo_aire]) * 0.008)
 	vida_maxima = roundi(VIDA_BASE * (0.6 + 0.4 * _fuerza))
 	vida_base = vida_maxima
 
@@ -634,7 +635,7 @@ func _mover_balas(delta: float) -> void:
 				_sonido.callar()
 				_estallar(jugador.position, 10.0)
 				jugador.visible = false
-				_terminar("Misión fallida", "Te derribaron  ·  Derribos: %d" % derribos, derribos * 20)
+				_terminar("Misión fallida", "Te derribaron  ·  Derribos: %d" % derribos, derribos * 5)
 		else:
 			for aliado in aliados:
 				if aliado.visible and _toca(antes, nodo.position, aliado.position, 3.5):
@@ -692,7 +693,7 @@ func _danar_base(donde: Vector3, cuanto: int, _mia: bool) -> void:
 			Datos.nivel_aire += 1
 		# El trofeo depende de cuánto destruiste tú.
 		var lugar := 1 if derribos >= 15 else (2 if derribos >= 8 else 3)
-		var premio := 200 + derribos * 30 + derribos_equipo * 5
+		var premio := 150 + derribos * 8 + derribos_equipo * 2 + _nivel() * 10
 		_terminar("¡Base destruida!", "Tus derribos: %d  ·  Del equipo: %d  ·  %d s" % [derribos, derribos_equipo, int(tiempo)], premio, lugar, "Nivel %d" % (_nivel() + 1))
 
 
@@ -739,7 +740,8 @@ func _marcadores() -> void:
 	for k in aliados.size():
 		_marcador.filas.append(["Compañero %d" % (k + 1), aliados[k].vida / VIDA_ALIADO if aliados[k].visible else 0.0, Color(0.3, 0.75, 1.0)])
 	_marcador.filas.append(["Derribos", "%d  ·  equipo %d" % [derribos, derribos_equipo]])
-	_marcador.grande = "MISILES %d" % misiles if con_misiles else "METRALLETA"
+	_marcador.grande = "%d km/h" % roundi(jugador.rapidez * 3.6)
+	_marcador.chico = "Misiles %d" % misiles if con_misiles else "Metralleta"
 	_marcador.barras = [["Vida", vida, verde if vida > 0.35 else rojo],
 		["Nitro", _nitro, rojo if _agotado else Color(0.3, 0.75, 1.0)]]
 	if not con_misiles:
