@@ -103,8 +103,7 @@ func _ready() -> void:
 	_crear_interfaz({"tactil_acelerar": "SUBIR", "tactil_frenar": "BAJAR", "tactil_drift": "FUEGO",
 		"tactil_reiniciar": "ARMA"})
 	_crear_efectos()
-	_lineas = Efectos.new()
-	_capa.add_child(_lineas)
+	_lineas = Efectos.velocidad(self)
 	_cuadro = Mira.new()
 	_capa.add_child(_cuadro)
 	_mira = _letrero(34)
@@ -233,11 +232,10 @@ func _montes(malla: Mesh, lugares: Array[Transform3D]) -> void:
 	add_child(nodo)
 
 
-# Edificios con franjas de ventanas que se encienden de noche.
+# Edificios con un cuarto detrás de cada ventana.
 func _crear_manzanas(azar: RandomNumberGenerator) -> void:
 	var tonos: Array[Color] = [Color(0.6, 0.62, 0.68), Color(0.72, 0.55, 0.42), Color(0.45, 0.52, 0.62)]
 	var bloques: Array = [[], [], []]
-	var ventanas: Array[Transform3D] = []
 	var z := 100.0
 	while z > base.z + 120.0:
 		for x in range(-200, 201, 45):
@@ -247,14 +245,21 @@ func _crear_manzanas(azar: RandomNumberGenerator) -> void:
 			var alto := azar.randf_range(5.0, 14.0) if absi(x) < 60 else azar.randf_range(12.0, 46.0)
 			var p := Vector3(x + azar.randf_range(-6, 6), alto / 2.0, z + azar.randf_range(-8, 8))
 			bloques[azar.randi() % 3].append(Transform3D(Basis().scaled(Vector3(18, alto, 18)), p))
-			for piso in range(1, int(alto / 4.0)):
-				ventanas.append(Transform3D(Basis().scaled(Vector3(18.2, 1.3, 18.2)), Vector3(p.x, piso * 4.0, p.z)))
 		z -= 55.0
+	var fachada := Materiales.fachada(_noche)
 	for k in 3:
-		var lista: Array[Transform3D] = []
-		lista.assign(bloques[k])
-		_sembrar(BoxMesh.new(), lista, tonos[k])
-	_sembrar(BoxMesh.new(), ventanas, Color(1.0, 0.83, 0.42) if _noche else Color(0.16, 0.24, 0.34))
+		var varias := MultiMesh.new()
+		varias.transform_format = MultiMesh.TRANSFORM_3D
+		varias.use_colors = true
+		varias.mesh = BoxMesh.new()
+		varias.instance_count = bloques[k].size()
+		for i in bloques[k].size():
+			varias.set_instance_transform(i, bloques[k][i])
+			varias.set_instance_color(i, tonos[k])
+		var nodo := MultiMeshInstance3D.new()
+		nodo.multimesh = varias
+		nodo.material_override = fachada
+		add_child(nodo)
 
 
 # Estelas, fuego del turbo y el polvo o agua que se levanta al volar bajo.

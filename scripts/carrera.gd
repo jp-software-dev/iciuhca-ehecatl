@@ -23,10 +23,7 @@ func _ready() -> void:
 	_poner_horario()
 	_crear_llamas()
 	_crear_pausa()
-	var capa := CanvasLayer.new()
-	add_child(capa)
-	_lineas = Efectos.new()
-	capa.add_child(_lineas)
+	_lineas = Efectos.velocidad(self)
 	if Datos.carrera:
 		var competencia := Competencia.new()
 		add_child(competencia)
@@ -80,7 +77,6 @@ func _poner_horario() -> void:
 	tiempo.preparar_clima(Datos.clima)
 	$Camara.far = 1500.0
 	if Datos.HORARIOS[Datos.horario].noche:
-		$Ciudad.encender_ventanas()
 		_poner_faros()
 
 

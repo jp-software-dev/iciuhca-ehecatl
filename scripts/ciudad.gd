@@ -18,7 +18,6 @@ const COLORES_FACHADA: Array[Color] = [
 var _centro := PackedVector2Array()
 var _paisaje: Dictionary
 var _pista: Dictionary
-var _edificios: Array[Transform3D] = []
 
 
 func _ready() -> void:
@@ -224,29 +223,7 @@ func _crear_edificios() -> void:
 			cajas.append(Transform3D(escala, Vector3(lugar.x, alto / 2.0, lugar.y)))
 			colores.append(color)
 	_crear_cajas(cajas, colores)
-	_edificios = cajas
-
-
-# Ventanas que brillan de noche (no son luces reales: casi no pesan).
-func encender_ventanas() -> void:
-	var azar := RandomNumberGenerator.new()
-	azar.seed = 7
-	var cajas: Array[Transform3D] = []
-	var colores: Array[Color] = []
-	for edificio in _edificios:
-		var medida := edificio.basis.get_scale()
-		var base := Vector3(edificio.origin.x, 0.0, edificio.origin.z)
-		for cara in 4:
-			var giro := Basis(Vector3.UP, cara * PI / 2.0)
-			for piso in int((medida.y - 1.0) / 2.5):
-				for columna in [-1, 0, 1]:
-					if azar.randf() > 0.35:
-						continue
-					var lugar := Vector3(columna * medida.x * 0.28, 2.0 + piso * 2.5, medida.x / 2.0)
-					var tamano := Basis.from_scale(Vector3(1.1, 1.2, 0.1))
-					cajas.append(Transform3D(giro * tamano, base + giro * lugar))
-					colores.append(Color(1.0, 0.85, 0.45))
-	_crear_cajas(cajas, colores, true)
+	(get_child(-1) as MultiMeshInstance3D).material_override = Materiales.fachada(Datos.HORARIOS[Datos.horario].noche)
 
 
 func _distancia_a_calle(p: Vector2) -> float:
@@ -535,14 +512,31 @@ func _palmas(lugares: Array) -> void:
 	var color_hoja: Array[Color] = []
 	for p: Vector2 in lugares:
 		var alto := azar.randf_range(5.0, 8.0)
-		troncos.append(_pieza(Vector3(p.x, alto / 2.0, p.y), Vector3(0.8, alto, 0.8)))
-		color_tronco.append(Color(0.55, 0.38, 0.2))
-		for k in 6:
-			var giro := Basis(Vector3.UP, k * TAU / 6.0) * Basis(Vector3.BACK, -0.3)
-			hojas.append(_pieza(Vector3(p.x, alto, p.y) + giro.x * 1.6, Vector3(3.4, 0.15, 1.0), giro))
-			color_hoja.append(Color(0.14, 0.55, 0.25))
-	_crear_cajas(troncos, color_tronco, false, _cono(6, 0.3))
-	_crear_cajas(hojas, color_hoja)
+		# Tronco en tres partes, un poco inclinado.
+		var inclina := Vector3(azar.randf_range(-0.5, 0.5), 0.0, azar.randf_range(-0.5, 0.5))
+		var pie := Vector3(p.x, 0.0, p.y)
+		for k in 3:
+			var u := (k + 0.5) / 3.0
+			troncos.append(_pieza(pie + inclina * u * u * 2.0 + Vector3.UP * alto * u,
+				Vector3(0.7 - k * 0.12, alto / 3.0 + 0.2, 0.7 - k * 0.12)))
+			color_tronco.append(Color(0.55, 0.38, 0.2).darkened(k % 2 * 0.15))
+		var copa := pie + inclina * 2.0 + Vector3.UP * alto
+		for k in 10:
+			var giro := Basis(Vector3.UP, k * TAU / 10.0 + azar.randf() * 0.3) * Basis(Vector3.BACK, azar.randf_range(-0.15, 0.45))
+			hojas.append(_pieza(copa, Vector3.ONE * azar.randf_range(3.2, 4.4), giro))
+			color_hoja.append(Color(0.14, 0.55, 0.25).darkened(azar.randf() * 0.2))
+	_crear_cajas(troncos, color_tronco, false, _cono(8, 0.4))
+	var varias := MultiMesh.new()
+	varias.transform_format = MultiMesh.TRANSFORM_3D
+	varias.use_colors = true
+	varias.mesh = Materiales.hoja()
+	varias.instance_count = hojas.size()
+	for i in hojas.size():
+		varias.set_instance_transform(i, hojas[i])
+		varias.set_instance_color(i, color_hoja[i])
+	var nodo := MultiMeshInstance3D.new()
+	nodo.multimesh = varias
+	add_child(nodo)
 
 
 func _crear_montana() -> void:

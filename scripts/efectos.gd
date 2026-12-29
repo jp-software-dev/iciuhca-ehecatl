@@ -10,7 +10,47 @@ func _init() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 
 
+var _desenfoque: ColorRect
+
+
+# Crea el efecto en su propia capa, debajo de los marcadores.
+static func velocidad(padre: Node) -> Control:
+	var capa := CanvasLayer.new()
+	capa.layer = -1
+	padre.add_child(capa)
+	var efecto: Control = load("res://scripts/efectos.gd").new()
+	capa.add_child(efecto)
+	return efecto
+
+
+# Desenfoque de movimiento: la orilla se barre hacia afuera.
+func _ready() -> void:
+	var sombreado := Shader.new()
+	sombreado.code = "shader_type canvas_item;
+uniform sampler2D pantalla : hint_screen_texture, filter_linear;
+uniform float fuerza;
+void fragment() {
+	vec2 d = SCREEN_UV - vec2(0.5);
+	float borde = smoothstep(0.12, 0.6, length(d));
+	vec3 suma = vec3(0.0);
+	for (int i = 0; i < 7; i++) {
+		suma += texture(pantalla, SCREEN_UV - d * float(i) * 0.011 * fuerza * borde).rgb;
+	}
+	COLOR = vec4(suma / 7.0, 1.0);
+}"
+	var material_propio := ShaderMaterial.new()
+	material_propio.shader = sombreado
+	_desenfoque = ColorRect.new()
+	_desenfoque.material = material_propio
+	_desenfoque.mouse_filter = MOUSE_FILTER_IGNORE
+	_desenfoque.show_behind_parent = true
+	_desenfoque.set_anchors_preset(PRESET_FULL_RECT)
+	add_child(_desenfoque)
+
+
 func _process(_delta: float) -> void:
+	_desenfoque.visible = fuerza > 0.01
+	(_desenfoque.material as ShaderMaterial).set_shader_parameter("fuerza", fuerza)
 	queue_redraw()
 
 

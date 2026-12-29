@@ -9,7 +9,7 @@ const HORAS: Array[Dictionary] = [
 	{"nombre": "Atardecer", "arriba": Color(0.2, 0.18, 0.45), "horizonte": Color(1.0, 0.45, 0.2),
 		"sol": Vector2(-14, 70), "color_sol": Color(1.0, 0.55, 0.25), "energia": 1.05, "ambiente": 0.75, "luz": Color(0.6, 0.45, 0.62), "noche": false},
 	{"nombre": "Noche", "arriba": Color(0.01, 0.015, 0.06), "horizonte": Color(0.08, 0.1, 0.22),
-		"sol": Vector2(-48, -40), "color_sol": Color(0.55, 0.65, 1.0), "energia": 0.35, "ambiente": 0.8, "luz": Color(0.32, 0.4, 0.7), "noche": true},
+		"sol": Vector2(-48, -40), "color_sol": Color(0.55, 0.65, 1.0), "energia": 0.35, "ambiente": 1.15, "luz": Color(0.32, 0.4, 0.7), "noche": true},
 	{"nombre": "Amanecer", "arriba": Color(0.22, 0.38, 0.7), "horizonte": Color(1.0, 0.68, 0.55),
 		"sol": Vector2(-12, -60), "color_sol": Color(1.0, 0.72, 0.5), "energia": 0.95, "ambiente": 0.65, "luz": Color(0.7, 0.56, 0.66), "noche": false},
 ]
@@ -101,6 +101,19 @@ static func aplicar(entorno: WorldEnvironment, sol: DirectionalLight3D, hora: in
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.08
 	e.adjustment_saturation = 1.15 - c.gris * 0.25
+	# En computadora: reflejos en el piso mojado, sombras de contacto y luz en el aire.
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		e.ssr_enabled = true
+		e.ssr_max_steps = 48
+		e.ssao_enabled = true
+		e.ssao_intensity = 1.6
+		e.volumetric_fog_enabled = true
+		e.volumetric_fog_density = (0.004 + float(c.niebla)) * niebla
+		e.volumetric_fog_albedo = (h.color_sol as Color).lerp(Color.WHITE, 0.5)
+		e.volumetric_fog_anisotropy = 0.6
+		e.volumetric_fog_length = 90.0
+		e.volumetric_fog_sky_affect = 0.0
+		sol.light_volumetric_fog_energy = 0.7
 	entorno.environment = e
 
 	sol.rotation_degrees = Vector3(h.sol.x, h.sol.y, 0)

@@ -55,12 +55,7 @@ func _ready() -> void:
 	add_child(_camara)
 	_camara.make_current()
 	mostrar(Datos.puesto)
-	var capa := CanvasLayer.new()
-	capa.layer = -1
-	add_child(capa)
-	var lineas := Efectos.new()
-	lineas.fuerza = 0.55
-	capa.add_child(lineas)
+	Efectos.velocidad(self).fuerza = 0.5
 
 
 # Cambia el vehículo que se ve.

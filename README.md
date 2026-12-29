@@ -21,7 +21,7 @@ Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. 
 |---|---|
 | Motor | Godot 4.8 (versión estándar) |
 | Lenguaje | GDScript |
-| Renderizador | Compatibilidad (OpenGL) |
+| Renderizador | Forward+ en computadora, Compatibilidad en celular y web |
 | Física | Jolt Physics |
 | Gráficos y sonido | Generados por código |
 

@@ -47,6 +47,100 @@ void fragment() {
 	METALLIC = 0.35 * (1.0 - espuma);
 }"
 
+# Fachada con ventanas que dejan ver un cuarto detrás (mapeo de interiores).
+const FACHADA := "shader_type spatial;
+render_mode cull_back;
+uniform float noche;
+varying vec3 pos;
+varying vec3 ojo;
+varying vec3 nor;
+varying flat vec3 medida;
+varying flat float semilla;
+
+void vertex() {
+	medida = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	pos = VERTEX * medida;
+	vec3 camara = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz * medida;
+	ojo = pos - camara;
+	nor = NORMAL;
+	semilla = MODEL_MATRIX[3].x * 3.1 + MODEL_MATRIX[3].z * 7.7;
+}
+
+float azar(vec2 p) {
+	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void fragment() {
+	vec3 muro = pow(COLOR.rgb, vec3(2.2));
+	ALBEDO = muro;
+	ROUGHNESS = 0.85;
+	if (abs(nor.y) < 0.5) {
+		bool lado = abs(nor.x) > 0.5;
+		vec2 p = vec2(lado ? pos.z : pos.x, pos.y + medida.y * 0.5);
+		vec3 rayo = normalize(ojo);
+		vec3 r = vec3(lado ? rayo.z : rayo.x, rayo.y, abs(lado ? rayo.x : rayo.z));
+		vec2 cuarto = vec2(2.6, 2.8);
+		vec2 celda = floor(p / cuarto);
+		vec2 f = fract(p / cuarto);
+		if (f.x > 0.18 && f.x < 0.82 && f.y > 0.25 && f.y < 0.8 && p.y < medida.y - 1.0 && p.y > 1.0) {
+			// El rayo entra por la ventana y pega en una pared, el piso o el fondo.
+			vec3 o = vec3(f * cuarto, 0.0);
+			vec3 caja = vec3(cuarto, 2.4);
+			vec3 t = abs((step(vec3(0.0), r) * caja - o) / r);
+			float d = min(t.x, min(t.y, t.z));
+			vec3 q = (o + r * d) / caja;
+			float tono = azar(celda + semilla + (lado ? 17.0 : 0.0));
+			vec3 pintura = mix(vec3(0.8, 0.66, 0.45), vec3(0.45, 0.6, 0.75), azar(celda.yx + semilla));
+			vec3 interior = pintura * (d == t.z ? 1.0 : (d == t.x ? 0.7 : (r.y < 0.0 ? 0.4 : 0.9)));
+			if (d == t.z && q.x > 0.2 && q.x < 0.65 && q.y < 0.4) {
+				interior *= 0.35;   // un mueble al fondo
+			}
+			float encendida = step(tono, noche > 0.5 ? 0.45 : 0.1);
+			ALBEDO = interior * 0.12 * (1.0 - noche * 0.8);
+			EMISSION = interior * encendida * (noche > 0.5 ? 1.1 : 0.35);
+			ROUGHNESS = 0.06;
+			METALLIC = 0.6 * (1.0 - encendida);
+		}
+	}
+}"
+
+
+static func fachada(noche: bool) -> ShaderMaterial:
+	var sombreado := Shader.new()
+	sombreado.code = FACHADA
+	var m := ShaderMaterial.new()
+	m.shader = sombreado
+	m.set_shader_parameter("noche", 1.0 if noche else 0.0)
+	return m
+
+
+# Hoja de palmera de 1 m a lo largo de +X: dentada y caída en la punta.
+static func hoja() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nervio := func(u: float) -> Vector3:
+		return Vector3(u, 0.28 * sin(u * PI * 0.8) - 0.3 * u * u, 0.0)
+	var tramos := 9
+	for i in tramos:
+		var u := float(i) / tramos
+		var a: Vector3 = nervio.call(u)
+		var b: Vector3 = nervio.call(u + 1.0 / tramos)
+		var ancho := 0.17 * sin(PI * minf(u * 0.9 + 0.12, 1.0))
+		for lado in [-1.0, 1.0]:
+			var punta := a + Vector3(0.11, -ancho * 0.45, lado * ancho)
+			for v: Vector3 in [a, punta, b]:
+				st.set_normal(Vector3.UP)
+				st.add_vertex(v)
+	var malla := st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.7
+	malla.surface_set_material(0, m)
+	return malla
+
+
 static var _ruidos := {}
 static var _montanas := {}
 

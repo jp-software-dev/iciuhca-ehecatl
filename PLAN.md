@@ -23,8 +23,9 @@ Se publicará más adelante. Lo terrestre y lo aéreo son modos separados.
 ## Diseño visual
 Hecho: cielo con nubes, cuatro horas y clima, texturas, asfalto mojado, mar con olas,
 montañas con relieve, vehículos redondeados con barniz, partículas y estelas.
-Aproximado porque el renderizador Compatibility (el de Android) no lo trae: desenfoque
-de movimiento (líneas de velocidad), reflejos del asfalto mojado (solo del cielo),
-luz volumétrica (niebla y resplandor) y cáusticas (brillos pintados en el agua).
+Solo en computadora (Forward+): reflejos en el piso mojado, sombras de contacto y luz
+volumétrica. En celular y web (Compatibility) se ve sin esos tres efectos.
+En todos: desenfoque de movimiento, cuartos detrás de las ventanas, huellas en la nieve
+y en la terracería, palmeras con hojas. Las cáusticas son brillos pintados en el agua.
 Los vehículos se modelan en Blender: cambiar `herramientas/blender/vehiculos.py` y volver a correrlo.
 Pendiente: medir rendimiento en un Android real.
