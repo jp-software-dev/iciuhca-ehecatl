@@ -35,6 +35,11 @@ void sky() {
 	vec3 c = mix(horizonte, arriba, pow(h, 0.5));
 	float s = max(dot(d, LIGHT0_DIRECTION), 0.0);
 	c += color_sol * (pow(s, 800.0) * 5.0 + pow(s, 8.0) * 0.22) * (1.0 - gris);
+	// Rayos que salen del sol.
+	vec3 t = normalize(cross(LIGHT0_DIRECTION, vec3(0.0, 1.0, 0.0)));
+	float giro = atan(dot(d, cross(t, LIGHT0_DIRECTION)), dot(d, t));
+	float rayo = texture(ruido, vec2(cos(giro), sin(giro)) * 0.55).r;
+	c += color_sol * pow(s, 14.0) * smoothstep(0.48, 0.75, rayo) * 0.45 * (1.0 - gris) * (1.0 - noche);
 	// Estrellas.
 	vec2 e = floor(vec2(atan(d.x, d.z), d.y) * 160.0);
 	float azar = fract(sin(dot(e, vec2(12.9898, 78.233))) * 43758.5453);
@@ -97,6 +102,7 @@ static func aplicar(entorno: WorldEnvironment, sol: DirectionalLight3D, hora: in
 	e.fog_light_color = (h.horizonte as Color).lerp(Color(0.6, 0.63, 0.68), c.gris * (0.2 if h.noche else 0.8))
 	e.fog_density = c.niebla * niebla
 	e.fog_sky_affect = 0.0
+	e.fog_aerial_perspective = 0.55   # lo lejano toma el color del cielo
 	e.fog_sun_scatter = 0.25 * (1.0 - c.gris)
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.08

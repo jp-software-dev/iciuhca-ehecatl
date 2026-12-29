@@ -43,6 +43,7 @@ var _fijado := 0.0            # 0 a 1
 var _nucleo_nodo: MeshInstance3D
 var _agotado := false
 var _lugar := "montana"
+var _vapor: MeshInstance3D
 var _noche := false
 var _salpica: CPUParticles3D
 var _cintas: Array[CPUParticles3D] = []
@@ -115,6 +116,7 @@ func _ready() -> void:
 
 # ---------- Construcción ----------
 # [suelo, textura, monte, nieve arriba, árboles]
+const Terreno := preload("res://scripts/terreno.gd")
 const LUGARES := {
 	"montana": [Color(0.24, 0.42, 0.24), "pasto", Color(0.27, 0.4, 0.24), true, 1100],
 	"oaxaca": [Color(0.8, 0.68, 0.45), "arena", Color(0.2, 0.45, 0.22), false, 600],
@@ -161,26 +163,10 @@ func _crear_paisaje() -> void:
 		add_child(Materiales.agua(1000.0, largo, Vector3(-640.0, 0.7, base.z / 2.0 - 300.0)))
 	var azar := RandomNumberGenerator.new()
 	azar.randomize()
-	var montes: Array = [[], [], []]   # tres formas distintas
+	# Relieve hasta el horizonte; el valle del recorrido queda plano.
+	add_child(Terreno.crear(base.z / 2.0, Vector2(500.0, base.z - 450.0), 230.0,
+		90.0 if _lugar in ["ciudad", "sonora", "islas"] else 230.0, datos[0], datos[2], datos[3], mar))
 	var arboles: Array[Transform3D] = []
-	for i in 200:
-		var x: float
-		var z: float
-		var alto: float
-		if i < 130:   # a los lados del recorrido
-			x = azar.randf_range(230.0, 750.0) * (1.0 if i % 2 == 0 or mar else -1.0)
-			z = azar.randf_range(base.z - 500.0, 300.0)
-			alto = azar.randf_range(40.0, 130.0)
-		else:         # cordillera detrás de la base: el mundo no se acaba ahí
-			x = azar.randf_range(-250.0 if mar else -800.0, 800.0)
-			z = base.z - azar.randf_range(550.0, 1300.0)
-			alto = azar.randf_range(80.0, 210.0)
-		montes[i % 3].append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(alto * 2.0, alto, alto * 2.0)),
-			Vector3(x, alto / 2.0 - 2.0, z)))
-	for k in 3:
-		var lista: Array[Transform3D] = []
-		lista.assign(montes[k])
-		_montes(Materiales.montana(k, datos[2], datos[3]), lista)
 	for i in int(datos[4]):
 		var alto := azar.randf_range(4.0, 9.0)
 		arboles.append(Transform3D(Basis().scaled(Vector3(alto * 0.7, alto, alto * 0.7)),
@@ -271,6 +257,15 @@ func _crear_efectos() -> void:
 	_salpica.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	_salpica.emission_sphere_radius = 4.0
 	_salpica.spread = 85.0
+	if heli:   # el rotor lanza un anillo de agua o arena
+		_salpica.amount = 220
+		_salpica.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		_salpica.emission_ring_axis = Vector3.UP
+		_salpica.emission_ring_radius = 5.0
+		_salpica.emission_ring_inner_radius = 2.5
+		_salpica.emission_ring_height = 0.4
+		_salpica.radial_accel_min = 8.0
+		_salpica.radial_accel_max = 16.0
 	add_child(_salpica)
 	if heli:
 		return
@@ -299,6 +294,25 @@ func _crear_efectos() -> void:
 		rombo.visible = false
 		jugador.add_child(rombo)
 		_rombos.append(rombo)
+	# Cono de vapor al acercarse a la velocidad máxima con turbo.
+	var vapor := fuego.duplicate() as StandardMaterial3D
+	vapor.albedo_color = Color(1, 1, 1, 0.055)
+	vapor.emission_enabled = false
+	vapor.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	vapor.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var campana := CylinderMesh.new()
+	campana.top_radius = 0.5
+	campana.bottom_radius = 1.9
+	campana.height = 2.2
+	campana.cap_top = false
+	campana.cap_bottom = false
+	_vapor = MeshInstance3D.new()
+	_vapor.mesh = campana
+	_vapor.material_override = vapor
+	_vapor.rotation.x = -PI / 2.0
+	_vapor.position.z = 0.6
+	_vapor.visible = false
+	jugador.add_child(_vapor)
 
 
 func _efectos(delta: float, turbo: bool) -> void:
@@ -309,6 +323,9 @@ func _efectos(delta: float, turbo: bool) -> void:
 	for rombo in _rombos:
 		rombo.visible = turbo
 		rombo.scale = Vector3.ONE * randf_range(0.85, 1.15)
+	if _vapor:
+		_vapor.visible = turbo and jugador.rapidez > _datos_nave.velocidad_maxima * 1.25
+		_vapor.scale = Vector3.ONE * randf_range(0.92, 1.08)
 	_lineas.fuerza = move_toward(_lineas.fuerza, 1.0 if turbo else 0.0, delta * 4.0)
 
 
