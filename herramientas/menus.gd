@@ -40,12 +40,15 @@ func _correr() -> void:
 	await _grabar(14)
 	await _tocar_texto("Rayo", 12)
 	await _tocar("Comprar", 14)
+	await _tocar("Seccion_mejoras", 8)
 	await _tocar("Mejora0", 8)
 	await _tocar("Mejora1", 8)
+	await _tocar("Seccion_pinturas", 8)
 	await _tocar("Pintura3", 14)
+	await _tocar("Seccion_vehiculos", 4)
 	await _tocar_texto("Cometa", 12)
 	await _tocar_texto("Halcón", 12)
-	for clase in [["todoterreno", "Titán"], ["formula", "Centella"], ["moto", "Cuervo"]]:
+	for clase in [["todoterreno", "Gigante"], ["formula", "Centella"], ["moto", "Cuervo"]]:
 		await _tocar("Clase_" + clase[0], 16)
 		await _tocar_texto(clase[1], 16)
 

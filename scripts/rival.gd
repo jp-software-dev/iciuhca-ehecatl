@@ -22,8 +22,6 @@ var derrapando := false
 
 var _carril_meta := 0.0
 var _carril_casa := 0.0
-var _y := 0.0    # altura sobre el piso (rampas)
-var _vy := 0.0
 var _recorrido_atajo := 0.0
 var _s_entrada := 0.0
 var _desde_entrada := -1.0     # metros desde la entrada en el cuadro anterior
@@ -47,7 +45,7 @@ func avanzar(delta: float, otros: Array) -> void:
 		return
 	# Lee la pista por delante: frena justo a tiempo para cada curva.
 	# Si va muy adelante afloja un poco y si va atrás aprieta (carreras cerradas).
-	var tope := velocidad_maxima * clampf(1.0 - ventaja * 0.0012, 0.94, 1.07)
+	var tope := velocidad_maxima * clampf(1.0 - ventaja * 0.0012, 0.94, 1.03)
 	var meta := tope
 	var curva := 0.0   # hacia qué lado gira la próxima curva
 	for lejos: float in [4.0, 12.0, 22.0, 34.0]:
@@ -83,7 +81,7 @@ func avanzar(delta: float, otros: Array) -> void:
 	carril = move_toward(carril, clampf(_carril_meta, -4.6, 4.6), (4.0 + 3.0 * habilidad) * delta)
 	s += rapidez * delta
 	_decidir_atajo()
-	_subir_y_colocar(delta)
+	_colocar_suave(delta)
 
 
 func _por_atajo(delta: float) -> void:
@@ -100,7 +98,7 @@ func _por_atajo(delta: float) -> void:
 		en_atajo = false
 		_desde_entrada = -1.0
 		_desfase += antes - _punto_en_mapa()
-	_subir_y_colocar(delta)
+	_colocar_suave(delta)
 
 
 # Al pasar por la entrada, a veces toma el atajo.
@@ -128,18 +126,8 @@ func _punto_en_mapa() -> Vector2:
 	return trazado.punto(s) + trazado.tangente(s).orthogonal() * carril
 
 
-func _subir_y_colocar(delta: float) -> void:
+func _colocar_suave(delta: float) -> void:
 	_desfase = _desfase.move_toward(Vector2.ZERO, 12.0 * delta)
-
-	# Sube las rampas y salta al terminar.
-	var p := _punto_en_mapa()
-	var suelo: float = circuito.altura(p)
-	if suelo >= _y:
-		_vy = minf((suelo - _y) / delta, 8.0)
-		_y = suelo
-	else:
-		_vy -= 21.6 * delta
-		_y = maxf(suelo, _y + _vy * delta)
 	_colocar()
 
 
@@ -152,4 +140,4 @@ func apartar(direccion: float, delta: float) -> void:
 func _colocar() -> void:
 	var direccion: Vector2 = (atajo[1] - atajo[0]).normalized() if en_atajo else trazado.tangente(s)
 	var p: Vector2 = _punto_en_mapa() + _desfase
-	transform = Transform3D(Basis(Vector3.UP, atan2(-direccion.x, -direccion.y)), Vector3(p.x, 0.5 + _y, p.y))
+	transform = Transform3D(Basis(Vector3.UP, atan2(-direccion.x, -direccion.y)), Vector3(p.x, 0.5, p.y))

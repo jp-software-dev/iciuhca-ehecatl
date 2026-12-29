@@ -3,15 +3,19 @@
 Se publicará más adelante. Lo terrestre y lo aéreo son modos separados.
 
 ## Hecho
-Carrera con rivales, copas y niveles sin fin, contrarreloj, tienda, 5 paisajes,
-horarios al azar, autos de calle, pista y todoterreno, nitro, rampas y atajos.
+- Carrera con rivales, copas y niveles sin fin, contrarreloj, 10 paisajes y horarios al azar.
+- Seis clases con 10 vehículos cada una; nitro y atajos (sin rampas en las pistas).
+- Pistas generadas por código, más largas según el nivel; nombre del jugador y trofeos.
+- Tienda y garaje: vehículos, mejoras, pinturas y estelas de nitro.
+- Modo aéreo: jets y helicópteros, carrera hasta la base y combate.
+- Motocross con saltos y piruetas; montaña 4x4 con relieve.
+- Pantalla dividida para dos jugadores (solo PC).
 
-## Sigue (un paso a la vez)
+## Sigue
+- Mejorar el diseño visual (se va a guiar con indicaciones que se compartirán).
 1. Probar en Android (falta instalar plantillas y SDK).
-3. Terracería para camionetas 4x4 y más terrenos (montaña con relieve).
-4. Minijuego de saltos con motos (las motos ya corren en carrera).
-5. Pantalla dividida (solo PC).
-6. Modo aéreo: jets (carrera hasta una base y combate contra otros jets) y helicópteros.
+2. Ajustar dificultad y manejo de los modos nuevos con pruebas a mano.
+3. Sonidos propios de aviones, helicópteros y disparos, y música.
 
 ## Por definir
 - Qué significa "realista": manejo, gráficos o ambos (el estilo actual es low poly).

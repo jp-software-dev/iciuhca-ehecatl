@@ -11,7 +11,7 @@ const COLORES: Array[Color] = [
 	Color(0.1, 0.6, 0.25), Color(0.55, 0.2, 0.7), Color(0.95, 0.95, 0.95),
 	Color(0.05, 0.75, 0.8), Color(0.95, 0.4, 0.6),
 ]
-const NOMBRES: Array[String] = ["Ráfaga", "Trueno", "Sombra", "Lince", "Cobra"]
+const NOMBRES: Array[String] = ["Ráfaga", "Granizo", "Sombra", "Lince", "Nahual"]
 # Parrilla (x, z). El jugador sale al final.
 const PARRILLA: Array[Vector2] = [
 	Vector2(-3.5, 0), Vector2(3.5, 0), Vector2(-3.5, 7), Vector2(3.5, 7), Vector2(-3.5, 14),
@@ -32,6 +32,7 @@ var _circuito: Node3D
 var _s_jugador := 0.0
 var _anterior := 0.0
 var _cartel: Label
+var _detalle: Label
 var _tabla: Label
 var _aviso: Label
 var _numero := ""
@@ -41,27 +42,25 @@ func preparar(pista: Node3D) -> void:
 	_auto = pista.get_node("Auto")
 	_circuito = pista.get_node("Ciudad")
 	_trazado = Trazado.new(_circuito.linea_central())
-	@warning_ignore("integer_division")
-	vueltas = 2 + Datos.nivel_actual % Datos.NIVELES_POR_PAISAJE / 5   # niveles 6-10: 3 vueltas
+	vueltas = 2 if Datos.nivel_actual < 20 else 3
 
 	_auto.position = SALIDA_JUGADOR
 	_auto.set_physics_process(false)
 	_anterior = _trazado.s_de(Vector2(_auto.position.x, _auto.position.z))
 	_s_jugador = _anterior - _trazado.largo if _anterior > _trazado.largo / 2.0 else _anterior
 
-	# Dificultad: sube poco a poco y se queda en el máximo desde el nivel 56.
-	var base := minf(27.0 + Datos.nivel_actual * 0.2, 35.0)
-	var clase: String = Datos.AUTOS[Datos.auto].clase
-	# Cada clase corre distinto.
-	base *= {"deportivo": 1.0, "todoterreno": 0.92, "formula": 1.12, "moto": 1.03}[clase]
+	# Los rivales corren como tu vehículo de fábrica: un poco menos al principio
+	# y apenas más desde el nivel 41. Tus mejoras y el nitro hacen la diferencia.
+	var fabrica: float = Datos.AUTOS[Datos.auto].ajustes.get("velocidad_maxima", 30.0)
+	var base := fabrica * lerpf(0.9, 1.02, clampf(Datos.nivel_actual / 40.0, 0.0, 1.0))
 	for i in PARRILLA.size():
 		var rival := _crear_rival(Datos.AUTOS[Datos.auto].tipo, COLORES[i])   # mismo tipo que el tuyo
 		# El primero es el más hábil; todos mejoran al subir de nivel.
 		rival.nombre = NOMBRES[i]
 		rival.habilidad = clampf(0.9 - i * 0.14 + Datos.nivel_actual * 0.01, 0.0, 1.0)
-		rival.velocidad_maxima = base * (1.06 - i * 0.03)
+		rival.velocidad_maxima = base * (1.02 - i * 0.03)
 		pista.add_child(rival)
-		rival.atajo = Datos.PAISAJES[Datos.paisaje].atajo
+		rival.atajo = Datos.pista.atajo
 		rival.iniciar(PARRILLA[i])
 		rivales.append(rival)
 	_crear_letreros()
@@ -129,8 +128,8 @@ func _physics_process(delta: float) -> void:
 			lugar += 1
 
 	var vuelta := clampi(int(_s_jugador / _trazado.largo) + 1, 1, vueltas)
-	_cartel.text = "Nivel %d  ·  Lugar %d/%d  ·  Vuelta %d/%d" % [
-		Datos.nivel_actual + 1, lugar, rivales.size() + 1, vuelta, vueltas]
+	_cartel.text = "%d.°" % lugar
+	_detalle.text = "Vuelta %d/%d  ·  Nivel %d" % [vuelta, vueltas, Datos.nivel_actual + 1]
 
 	_tabla.text = tabla()
 
@@ -158,7 +157,7 @@ func tabla() -> String:
 	var corredores := []
 	for rival in rivales:
 		corredores.append([rival.nombre, rival.s, rival.terminado])
-	corredores.append(["TÚ", _s_jugador, tiempo if acabada else 0.0])
+	corredores.append([Datos.nombre if Datos.nombre else "TÚ", _s_jugador, tiempo if acabada else 0.0])
 	corredores.sort_custom(func(a, b):
 		if (a[2] > 0.0) != (b[2] > 0.0):
 			return a[2] > 0.0
@@ -173,6 +172,8 @@ func _terminar() -> void:
 	acabada = true
 	var premio: int = Datos.PREMIOS[lugar - 1]
 	Datos.monedas += premio
+	if lugar <= 3:
+		Datos.trofeos[lugar - 1] += 1
 	# Para avanzar hay que quedar entre los 3 primeros.
 	var copa := ""
 	if lugar <= 3 and Datos.nivel_actual == Datos.nivel:
@@ -184,15 +185,21 @@ func _terminar() -> void:
 func _crear_letreros() -> void:
 	var capa := CanvasLayer.new()
 	add_child(capa)
-	_cartel = _letrero(capa, 24)
-	_cartel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_cartel.offset_top = 64
-	_tabla = _letrero(capa, 20)
-	_tabla.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_cartel = _letrero(capa, 52)
+	_cartel.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_cartel.position = Vector2(20, 8)
+	_detalle = _letrero(capa, 18)
+	_detalle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_detalle.position = Vector2(22, 74)
+	# La lista va chica y tenue bajo los tiempos, para no tapar la pista.
+	_tabla = _letrero(capa, 15)
+	_tabla.modulate.a = 0.8
+	_tabla.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_tabla.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_tabla.offset_left = -170
-	_tabla.offset_top = 130
-	_tabla.offset_bottom = 320
+	_tabla.offset_left = -200
+	_tabla.offset_right = -16
+	_tabla.offset_top = 140
+	_tabla.offset_bottom = 300
 	_aviso = _letrero(capa, 110)
 	_aviso.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
