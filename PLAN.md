@@ -11,14 +11,16 @@ Se publicará más adelante. Lo terrestre y lo aéreo son modos separados.
 - Motocross con saltos y piruetas; montaña 4x4 con relieve.
 - Pantalla dividida para dos jugadores (solo PC).
 
-## Sigue
-- Mejorar el diseño visual (se va a guiar con indicaciones que se compartirán).
-1. Probar en Android (falta instalar plantillas y SDK).
-2. Ajustar dificultad y manejo de los modos nuevos con pruebas a mano.
-3. Sonidos propios de aviones, helicópteros y disparos, y música.
+## Estado: versión 1.0 de escritorio terminada
 
-## Por definir
-- Qué significa "realista": manejo, gráficos o ambos (el estilo actual es low poly).
+## Pendiente para publicar en celular
+1. Instalar plantillas de exportación y SDK de Android, y generar el APK.
+2. Probar en un teléfono real: controles táctiles, rendimiento (panel con tres dedos) y sonido.
+3. iPhone: por decidir.
+
+## Ideas para después
+- Materiales de la Fase 2: oclusión ambiental y más detalle en carrocerías.
+- Puentes y túneles, modo de eliminación y paisajes nuevos.
 
 ## Diseño visual
 Hecho: cielo con nubes, cuatro horas y clima, texturas, asfalto mojado, mar con olas,
@@ -28,4 +30,3 @@ volumétrica. En celular y web (Compatibility) se ve sin esos tres efectos.
 En todos: desenfoque de movimiento, cuartos detrás de las ventanas, huellas en la nieve
 y en la terracería, palmeras con hojas. Las cáusticas son brillos pintados en el agua.
 Los vehículos se modelan en Blender: cambiar `herramientas/blender/vehiculos.py` y volver a correrlo.
-Pendiente: medir rendimiento en un Android real.
