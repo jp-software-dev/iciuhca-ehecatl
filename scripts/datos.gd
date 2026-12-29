@@ -8,7 +8,7 @@ extends RefCounted
 const PAISAJES: Array[Dictionary] = [
 	{
 		"rampas": [Vector2(0, -28), Vector2(30, 75)], "atajo": [Vector2(70, -22), Vector2(70, 47)],
-		"id": "ciudad", "clases": ["deportivo"], "nombre": "Ciudad",
+		"id": "ciudad", "clases": ["deportivo", "formula"], "nombre": "Ciudad",
 		"suelo": Color(0.45, 0.43, 0.4), "asfalto": Color(0.17, 0.18, 0.2),
 		"barreras": [Color(0.82, 0.1, 0.12), Color(0.93, 0.93, 0.9)],
 		"esquinas": [Vector2(0, -70), Vector2(70, -70), Vector2(70, -10), Vector2(35, -10),
@@ -25,7 +25,7 @@ const PAISAJES: Array[Dictionary] = [
 	},
 	{
 		"rampas": [Vector2(0, -28), Vector2(75, -5)], "atajo": [Vector2(75, 45), Vector2(30, 45)],
-		"id": "sonora", "clases": ["deportivo", "todoterreno"], "nombre": "Desierto",
+		"id": "sonora", "clases": ["deportivo", "todoterreno", "moto"], "nombre": "Desierto",
 		"suelo": Color(0.7, 0.5, 0.29), "asfalto": Color(0.25, 0.2, 0.18),
 		"barreras": [Color(0.55, 0.25, 0.12), Color(0.95, 0.85, 0.6)],
 		"esquinas": [Vector2(0, -80), Vector2(75, -80), Vector2(75, 80), Vector2(40, 80),
@@ -33,7 +33,7 @@ const PAISAJES: Array[Dictionary] = [
 	},
 	{
 		"rampas": [Vector2(0, -20), Vector2(45, 60)], "atajo": [Vector2(75, -32), Vector2(75, 32)],
-		"id": "oaxaca", "clases": ["deportivo"], "nombre": "Costa",
+		"id": "oaxaca", "clases": ["deportivo", "moto"], "nombre": "Costa",
 		"suelo": Color(0.72, 0.6, 0.38), "asfalto": Color(0.22, 0.22, 0.24),
 		"barreras": [Color(0.05, 0.6, 0.65), Color(0.95, 0.95, 0.9)],
 		"esquinas": [Vector2(0, -60), Vector2(35, -60), Vector2(35, -85), Vector2(75, -85),
@@ -42,11 +42,53 @@ const PAISAJES: Array[Dictionary] = [
 	},
 	{
 		"rampas": [Vector2(-75, 0)], "atajo": [Vector2(-25, -50), Vector2(-75, -50)],
-		"id": "bosque", "clases": ["todoterreno"], "nombre": "Bosque",
+		"id": "bosque", "clases": ["todoterreno", "moto"], "nombre": "Bosque",
 		"suelo": Color(0.27, 0.45, 0.22), "asfalto": Color(0.2, 0.19, 0.18),
 		"barreras": [Color(0.45, 0.28, 0.14), Color(0.9, 0.8, 0.35)],
 		"esquinas": [Vector2(0, -50), Vector2(-35, -50), Vector2(-35, -80), Vector2(-75, -80),
 			Vector2(-75, 75), Vector2(-40, 75), Vector2(-40, 40), Vector2(0, 40)],
+	},
+	{
+		"rampas": [Vector2(0, -28), Vector2(-75, -5)], "atajo": [Vector2(-75, 45), Vector2(-30, 45)],
+		"id": "montana", "clases": ["todoterreno", "moto"], "nombre": "Montaña",
+		"suelo": Color(0.42, 0.4, 0.34), "asfalto": Color(0.2, 0.2, 0.21),
+		"barreras": [Color(0.75, 0.2, 0.1), Color(0.9, 0.9, 0.88)],
+		"esquinas": [Vector2(0, -80), Vector2(-75, -80), Vector2(-75, 80), Vector2(-40, 80),
+			Vector2(-40, 45), Vector2(0, 45)],
+	},
+	{
+		"rampas": [Vector2(75, 0)], "atajo": [Vector2(25, -50), Vector2(75, -50)],
+		"id": "selva", "clases": ["todoterreno"], "nombre": "Selva",
+		"suelo": Color(0.14, 0.34, 0.14), "asfalto": Color(0.24, 0.2, 0.15),
+		"barreras": [Color(0.15, 0.55, 0.2), Color(0.95, 0.75, 0.1)],
+		"esquinas": [Vector2(0, -50), Vector2(35, -50), Vector2(35, -80), Vector2(75, -80),
+			Vector2(75, 75), Vector2(40, 75), Vector2(40, 40), Vector2(0, 40)],
+	},
+	{
+		"rampas": [Vector2(0, -28), Vector2(-30, 75)], "atajo": [Vector2(-70, -22), Vector2(-70, 47)],
+		"id": "canon", "clases": ["todoterreno", "moto"], "nombre": "Cañón",
+		"suelo": Color(0.62, 0.32, 0.18), "asfalto": Color(0.23, 0.17, 0.15),
+		"barreras": [Color(0.35, 0.16, 0.1), Color(0.95, 0.7, 0.35)],
+		"esquinas": [Vector2(0, -70), Vector2(-70, -70), Vector2(-70, -10), Vector2(-35, -10),
+			Vector2(-35, 35), Vector2(-70, 35), Vector2(-70, 75), Vector2(60, 75),
+			Vector2(60, -20), Vector2(35, -20), Vector2(35, 45), Vector2(0, 45)],
+	},
+	{
+		"rampas": [Vector2(0, -20), Vector2(-45, 60)], "atajo": [Vector2(-75, -32), Vector2(-75, 32)],
+		"id": "volcan", "clases": ["deportivo", "todoterreno"], "nombre": "Volcán",
+		"suelo": Color(0.13, 0.11, 0.11), "asfalto": Color(0.26, 0.26, 0.28),
+		"barreras": [Color(0.95, 0.35, 0.02), Color(0.25, 0.25, 0.27)],
+		"esquinas": [Vector2(0, -60), Vector2(-35, -60), Vector2(-35, -85), Vector2(-75, -85),
+			Vector2(-75, -20), Vector2(-45, -20), Vector2(-45, 20), Vector2(-75, 20),
+			Vector2(-75, 60), Vector2(0, 60)],
+	},
+	{
+		"rampas": [Vector2(0, -30), Vector2(40, 70)], "atajo": [Vector2(65, -42), Vector2(65, 22)],
+		"id": "autodromo", "clases": ["formula", "deportivo", "moto"], "nombre": "Autódromo",
+		"suelo": Color(0.28, 0.5, 0.25), "asfalto": Color(0.16, 0.16, 0.18),
+		"barreras": [Color(0.85, 0.08, 0.1), Color(0.95, 0.95, 0.95)],
+		"esquinas": [Vector2(0, -75), Vector2(65, -75), Vector2(65, -30), Vector2(30, -30),
+			Vector2(30, 10), Vector2(65, 10), Vector2(65, 70), Vector2(0, 70)],
 	},
 ]
 
@@ -81,6 +123,26 @@ const AUTOS: Array[Dictionary] = [
 		"color": Color(0.9, 0.38, 0.05),
 		"ajustes": {"velocidad_maxima": 32.0, "aceleracion": 24.0, "agarre": 12.0, "giro": 2.4},
 	},
+	{
+		"id": "flecha", "clase": "formula", "precio": 0, "tipo": "formula", "nombre": "Flecha", "detalle": "Fórmula ágil",
+		"color": Color(0.85, 0.1, 0.35),
+		"ajustes": {"velocidad_maxima": 35.0, "aceleracion": 23.0, "agarre": 11.0, "giro": 2.4},
+	},
+	{
+		"id": "centella", "clase": "formula", "precio": 900, "tipo": "formula", "nombre": "Centella", "detalle": "Fórmula veloz",
+		"color": Color(0.05, 0.65, 0.75),
+		"ajustes": {"velocidad_maxima": 39.0, "aceleracion": 26.0, "agarre": 12.0, "giro": 2.5},
+	},
+	{
+		"id": "avispa", "clase": "moto", "precio": 0, "tipo": "moto", "nombre": "Avispa", "detalle": "Moto ligera",
+		"color": Color(0.95, 0.75, 0.05),
+		"ajustes": {"velocidad_maxima": 31.0, "aceleracion": 24.0, "agarre": 9.0, "giro": 2.7},
+	},
+	{
+		"id": "cuervo", "clase": "moto", "precio": 700, "tipo": "moto", "nombre": "Cuervo", "detalle": "Moto de carreras",
+		"color": Color(0.12, 0.12, 0.16),
+		"ajustes": {"velocidad_maxima": 37.0, "aceleracion": 27.0, "agarre": 10.0, "giro": 2.8},
+	},
 ]
 
 # La misma pista con distinta luz. "sol" son los grados (altura, rumbo).
@@ -110,8 +172,10 @@ const MEJORAS: Array[Dictionary] = [
 	{"id": "motor", "nombre": "Motor (velocidad)", "propiedad": "velocidad_maxima", "extra": 1.5},
 	{"id": "turbo", "nombre": "Turbo (aceleración)", "propiedad": "aceleracion", "extra": 2.0},
 	{"id": "llantas", "nombre": "Llantas (agarre)", "propiedad": "agarre", "extra": 1.0},
+	{"id": "nitro", "nombre": "Nitro (dura más)", "propiedad": "gasto_nitro", "extra": -0.04},
+	{"id": "frenos", "nombre": "Frenos", "propiedad": "frenado", "extra": 5.0},
 ]
-const COSTO_MEJORA := [100, 200, 350]   # nivel 1, 2 y 3
+const COSTO_MEJORA := [100, 200, 350, 500, 700]   # nivel 1 al 5
 
 # "original" usa el color propio de cada auto.
 const PINTURAS: Array[Dictionary] = [
@@ -123,9 +187,11 @@ const PINTURAS: Array[Dictionary] = [
 	{"id": "oro", "nombre": "Oro", "precio": 300, "color": Color(0.95, 0.75, 0.2)},
 ]
 
-static var comprados: Array = ["viento", "bisonte"]   # uno gratis por clase
-static var auto_de := {"deportivo": 0, "todoterreno": 4}   # elegido en cada clase
-const NOMBRE_CLASE := {"deportivo": "deportivos", "todoterreno": "camionetas"}
+const GRATIS := ["viento", "bisonte", "flecha", "avispa"]   # uno por clase
+const AUTO_INICIAL := {"deportivo": 0, "todoterreno": 4, "formula": 6, "moto": 8}
+static var comprados: Array = GRATIS.duplicate()
+static var auto_de := AUTO_INICIAL.duplicate()   # elegido en cada clase
+const NOMBRE_CLASE := {"deportivo": "deportivos", "todoterreno": "camionetas", "formula": "fórmulas", "moto": "motos"}
 static var pinturas: Array = ["original"]    # pinturas compradas
 static var pintura_de := {}                  # id de auto -> id de pintura
 static var niveles_mejora := {}              # "auto/mejora" -> 0 a 3
@@ -229,14 +295,15 @@ static func cargar_progreso() -> void:
 		semilla = archivo.get_value("campeonato", "semilla", 0)
 	copa_puntos = archivo.get_value("campeonato", "copa_puntos", 0)
 	copas = archivo.get_value("campeonato", "copas", [0, 0, 0])
-	comprados = archivo.get_value("tienda", "autos", ["viento"])
-	if not "bisonte" in comprados:
-		comprados.append("bisonte")
+	comprados = archivo.get_value("tienda", "autos", [])
+	for id in GRATIS:
+		if not id in comprados:
+			comprados.append(id)
 	pinturas = archivo.get_value("tienda", "pinturas", ["original"])
 	pintura_de = archivo.get_value("tienda", "pintura_de", {})
 	niveles_mejora = archivo.get_value("tienda", "mejoras", {})
 	var guardados: Dictionary = archivo.get_value("tienda", "auto_de", {})
-	auto_de = {"deportivo": 0, "todoterreno": 4}
+	auto_de = AUTO_INICIAL.duplicate()
 	for clase in auto_de:
 		var i: int = guardados.get(clase, auto_de[clase])
 		if i >= 0 and i < AUTOS.size() and AUTOS[i].clase == clase and AUTOS[i].id in comprados:
