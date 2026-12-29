@@ -112,7 +112,9 @@ func _menu_y_tienda() -> void:
 		await _esperar(0.8)
 		await _tocar_texto("Rayo", 0.6)
 		await _tocar("Comprar", 0.8)
+		await _tocar("Seccion_mejoras", 0.5)
 		await _tocar("Mejora0", 0.5)
+		await _tocar("Seccion_pinturas", 0.5)
 		await _tocar("Pintura3", 0.8)
 		for clase in ["todoterreno", "formula", "moto"]:
 			await _tocar("Clase_" + clase, 0.9)
@@ -124,10 +126,12 @@ func _menu_y_tienda() -> void:
 	await _esperar(2.5)
 	await _tocar_texto("Rayo")
 	await _tocar("Comprar")
+	await _tocar("Seccion_mejoras")
 	for i in 3:
 		await _tocar("Mejora0", 0.6)
 	await _tocar("Mejora1", 0.6)
 	await _tocar("Mejora3", 0.6)
+	await _tocar("Seccion_pinturas")
 	await _tocar("Pintura3")
 
 	for clase in [["todoterreno", "camionetas"], ["formula", "fórmulas"], ["moto", "motos"]]:
