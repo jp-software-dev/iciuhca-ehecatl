@@ -26,4 +26,5 @@ montañas con relieve, vehículos redondeados con barniz, partículas y estelas.
 Aproximado porque el renderizador Compatibility (el de Android) no lo trae: desenfoque
 de movimiento (líneas de velocidad), reflejos del asfalto mojado (solo del cielo),
 luz volumétrica (niebla y resplandor) y cáusticas (brillos pintados en el agua).
-Pendiente: modelos hechos en Blender y medir rendimiento en un Android real.
+Los vehículos se modelan en Blender: cambiar `herramientas/blender/vehiculos.py` y volver a correrlo.
+Pendiente: medir rendimiento en un Android real.
