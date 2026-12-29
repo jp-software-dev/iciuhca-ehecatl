@@ -55,3 +55,10 @@ CREDITOS.md  origen de los recursos
 - `development`: integración de cambios.
 - `feat/*`, `fix/*`, `docs/*`: una rama por cambio, con pull request hacia `development`.
 - Commits con la convención de Angular.
+
+## Medir el rendimiento
+En las versiones de desarrollo, F3 (o tres dedos en el celular) abre un panel con FPS, milisegundos por cuadro, dibujos y memoria. Cada mejora visual se puede apagar, y "Medir todo" guarda en `user://benchmark.csv` cuánto cuesta cada una. Para medir el modo del celular en PC:
+
+```
+godot --path . --rendering-method gl_compatibility
+```

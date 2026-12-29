@@ -13,6 +13,7 @@ func _init(color := Color(0.1, 0.08, 0.07, 0.45)) -> void:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.albedo_color = color
+	material.albedo_texture = _dibujo()
 	var marca := PlaneMesh.new()
 	marca.size = Vector2(0.38, PASO)
 	marca.material = material
@@ -22,6 +23,17 @@ func _init(color := Color(0.1, 0.08, 0.07, 0.45)) -> void:
 	multimesh.instance_count = TOTAL
 	multimesh.visible_instance_count = 0
 	cast_shadow = SHADOW_CASTING_SETTING_OFF
+
+
+# Tacos de llanta en V, para que la marca no sea una tira lisa.
+static func _dibujo() -> ImageTexture:
+	var imagen := Image.create(32, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 32:
+			var taco := (y + absi(x - 16) / 2) % 16 < 9
+			var orilla := x > 1 and x < 30
+			imagen.set_pixel(x, y, Color(1, 1, 1, (1.0 if taco else 0.35) if orilla else 0.0))
+	return ImageTexture.create_from_image(imagen)
 
 
 # "suelo" es la altura del piso bajo el vehículo; "ancho", la separación de ruedas.

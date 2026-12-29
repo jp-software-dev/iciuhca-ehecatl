@@ -301,7 +301,7 @@ func _crear_adornos() -> void:
 			else:
 				blancas.append(estaca)
 		s += 8.0
-	_sembrar(cono(6), arboles, SUELOS[_lugar][2])
+	_plantar(Vegetacion.palmera(SUELOS[_lugar][2].lightened(0.1)) if _lugar == "selva" else Vegetacion.pino(SUELOS[_lugar][2], _lugar == "nevado"), arboles)
 	_sembrar(cono(5, 0.5), rocas, Color(0.45, 0.42, 0.4))
 	_sembrar(BoxMesh.new(), rojas, Color(0.9, 0.12, 0.1))
 	_sembrar(BoxMesh.new(), blancas, Color(0.95, 0.95, 0.92))

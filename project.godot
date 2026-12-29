@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Musica="*res://scripts/musica.gd"
+PanelRendimiento="*res://scripts/panel_rendimiento.gd"
 
 [display]
 
@@ -46,3 +47,4 @@ renderer/rendering_method.mobile="gl_compatibility"
 renderer/rendering_method.web="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/multi_bounce_occlusion/enabled=true
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
