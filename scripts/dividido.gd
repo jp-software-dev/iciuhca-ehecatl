@@ -61,7 +61,7 @@ func _ready() -> void:
 		dos.set(propiedad, uno.get(propiedad))
 	var pintura := StandardMaterial3D.new()
 	pintura.albedo_color = Color(0.1, 0.45, 0.95) if Datos.color_de(Datos.auto).b < 0.6 else Color(0.95, 0.6, 0.05)
-	Modelos.armar(dos, Datos.AUTOS[Datos.auto].tipo, pintura)
+	Modelos.armar(dos, Datos.AUTOS[Datos.auto].tipo, pintura, Datos.variante(Datos.auto))
 	dos.add_child(Animacion.new())
 
 	autos = [uno, dos]

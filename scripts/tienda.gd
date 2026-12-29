@@ -68,16 +68,21 @@ func _dibujar() -> void:
 			_dibujar.call_deferred())
 		clases.add_child(pestana)
 
-	var fila := _fila(columna)
+	var fila := GridContainer.new()
+	fila.columns = 5
+	fila.size_flags_horizontal = SIZE_SHRINK_CENTER
+	fila.add_theme_constant_override("h_separation", 10)
+	fila.add_theme_constant_override("v_separation", 8)
+	columna.add_child(fila)
 	var grupo_auto := ButtonGroup.new()
 	for i in Datos.AUTOS.size():
 		var auto := Datos.AUTOS[i]
 		if auto.clase != clase_tienda:
 			continue
 		var precio := "" if auto.id in Datos.comprados else "  ·  %d" % auto.precio
-		var boton := _opcion("%s%s\n%s" % [auto.nombre, precio, auto.detalle], Vector2(200, 56),
+		var boton := _opcion("%s%s\n%s" % [auto.nombre, precio, auto.detalle], Vector2(200, 46),
 			i == _viendo, grupo_auto)
-		boton.add_theme_font_size_override("font_size", 16)
+		boton.add_theme_font_size_override("font_size", 14)
 		boton.pressed.connect(func():
 			_viendo = i
 			Datos.elegir_auto(i)
@@ -86,9 +91,9 @@ func _dibujar() -> void:
 
 	var centro := _fila(columna)
 	centro.add_theme_constant_override("separation", 30)
-	centro.add_child(_vista(_viendo, Vector2i(380, 300), angulo))
+	centro.add_child(_vista(_viendo, Vector2i(380, 270), angulo))
 	var panel := VBoxContainer.new()
-	panel.custom_minimum_size = Vector2(560, 300)
+	panel.custom_minimum_size = Vector2(560, 270)
 	panel.alignment = BoxContainer.ALIGNMENT_CENTER
 	panel.add_theme_constant_override("separation", 6)
 	centro.add_child(panel)
@@ -154,7 +159,7 @@ func _mejoras(panel: VBoxContainer) -> void:
 		else:
 			boton = _boton("Al máximo", Vector2(190, 34))
 			boton.disabled = true
-		boton.add_theme_font_size_override("font_size", 16)
+		boton.add_theme_font_size_override("font_size", 14)
 		boton.name = "Mejora%d" % i
 		fila.add_child(boton)
 
@@ -195,7 +200,7 @@ func _estelas(panel: VBoxContainer) -> void:
 # Botón de compra con una franja de color.
 func _muestra(texto: String, precio: int, color: Color, accion: Callable) -> Button:
 	var boton := _compra(texto, precio, Vector2(170, 80), accion)
-	boton.add_theme_font_size_override("font_size", 16)
+	boton.add_theme_font_size_override("font_size", 14)
 	var franja := ColorRect.new()
 	franja.color = color
 	franja.mouse_filter = MOUSE_FILTER_IGNORE

@@ -5,7 +5,8 @@ extends RefCounted
 # Quedan así: Modelo/Chasis (carrocería) y Modelo/Rueda... (para animarlas).
 
 
-static func armar(auto: Node3D, tipo: String, pintura: Material) -> void:
+# variante 0 a 9: agrega franjas, alerones, parrilla o luces distintas.
+static func armar(auto: Node3D, tipo: String, pintura: Material, variante := 0) -> void:
 	for hijo in auto.get_children():
 		if hijo is MeshInstance3D or hijo.name == "Modelo":
 			auto.remove_child(hijo)
@@ -120,6 +121,35 @@ static func armar(auto: Node3D, tipo: String, pintura: Material) -> void:
 			_caja(c, "Techo", Vector3(1.75, 0.1, 1.5), Vector3(0, 0.93, 0.45), pintura)
 			_luces(c, 0.65, 0.05, -2.01, 2.01, luz, freno)
 			_ruedas(modelo, 0.45, 0.4, 1.05, -0.05, negro, blanco)
+	if variante > 0:
+		_detalles(c, tipo, variante)
+
+
+static func _detalles(c: Node3D, tipo: String, variante: int) -> void:
+	var tono := _color([Color(0.95, 0.95, 0.95), Color(0.06, 0.06, 0.07), Color(1.0, 0.75, 0.1)][variante % 3])
+	var luz := _color(Color(1.0, 0.95, 0.7), true)
+	# Altura del lomo y medio ancho de cada tipo, para apoyar los adornos.
+	var lomo: float = {"calle": 1.0, "pista": 0.62, "todoterreno": 1.54, "camion": 2.0, "formula": 0.2,
+		"moto": 0.42, "moto_pista": 0.45, "jet": 0.38, "heli": 0.74}.get(tipo, 1.0)
+	var lado: float = {"moto": 0.3, "moto_pista": 0.38, "formula": 0.75, "jet": 0.47, "heli": 0.87}.get(tipo, 1.05)
+	var estilo := (variante - 1) % 5
+	if estilo == 0 or variante >= 6:
+		for x in [-lado, lado]:
+			_caja(c, "Costado", Vector3(0.05, 0.14, 2.2), Vector3(x, 0.05, 0.2), tono)
+	match estilo:
+		1:   # alerón
+			_caja(c, "Aleron2", Vector3(lado * 2.0 + 0.2, 0.1, 0.45), Vector3(0, lomo + 0.3, 1.8), tono)
+			for x in [-lado * 0.6, lado * 0.6]:
+				_caja(c, "Poste", Vector3(0.1, 0.35, 0.15), Vector3(x, lomo + 0.12, 1.8), tono)
+		2:   # doble franja sobre el lomo
+			for x in [-lado * 0.3, lado * 0.3]:
+				_caja(c, "Raya", Vector3(0.12, 0.05, 1.6), Vector3(x, lomo, 0.3), tono)
+		3:   # luces arriba
+			for x in [-lado * 0.45, 0.0, lado * 0.45]:
+				_caja(c, "Luz", Vector3(0.2, 0.16, 0.14), Vector3(x, lomo + 0.08, -0.2), luz)
+		4:   # escapes o tubos traseros
+			for x in [-lado * 0.7, lado * 0.7]:
+				_caja(c, "Tubo", Vector3(0.18, 0.18, 1.0), Vector3(x, lomo - 0.25, 1.9), tono)
 
 
 static func _color(color: Color, brilla := false) -> StandardMaterial3D:

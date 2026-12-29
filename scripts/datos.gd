@@ -57,7 +57,7 @@ const PAISAJES: Array[Dictionary] = [
 	},
 ]
 
-const AUTOS: Array[Dictionary] = [
+const _AUTOS_BASE: Array[Dictionary] = [
 	{
 		"id": "viento", "clase": "deportivo", "precio": 0, "tipo": "calle", "nombre": "Viento", "detalle": "Equilibrado",
 		"color": Color(0.85, 0.12, 0.1),
@@ -145,6 +145,54 @@ const AUTOS: Array[Dictionary] = [
 		"ajustes": {"velocidad_maxima": 40.0, "agarre": 1.9, "vida": 180.0, "cadencia": 6.5},
 	},
 ]
+
+# El resto de cada clase (hasta 10): nombre y color. Sus valores suben de
+# parejo entre el primero y un tope, y su diseño cambia (ver variante()).
+const _MAS := {
+	"deportivo": [["Brisa", "f2f2f2"], ["Ocelote", "d9a400"], ["Zafiro", "1f4fd1"], ["Carbón", "2b2b30"], ["Aurora", "e0479e"]],
+	"todoterreno": [["Coyote", "b08653"], ["Roca", "6b6f76"], ["Toro", "a3150f"], ["Jabalí", "4a3a2a"], ["Glaciar", "9fd3e8"], ["Puma", "c98a1b"], ["Coloso", "1c1c20"]],
+	"formula": [["Ráfaga Uno", "f25c05"], ["Vector", "2a9d3a"], ["Cénit", "6a2fbf"], ["Pulsar", "e8e8ee"], ["Ápice", "d11149"], ["Cometín", "ffd000"], ["Quásar", "123a8c"], ["Nova", "101014"]],
+	"moto": [["Alacrán", "c95a12"], ["Libre", "1d9bb2"], ["Sombra", "33333b"], ["Chispa", "f4e409"], ["Mantis", "4caf1f"], ["Tifón", "2455c3"], ["Fénix", "e8361b"]],
+	"jet": [["Gavilán", "8a9a5b"], ["Aguijón", "c2a14a"], ["Vendaval", "3d6fb6"], ["Lechuza", "d8d8d8"], ["Relámpago X", "20a060"], ["Tormenta", "4b4f6b"], ["Obsidiana", "17171c"], ["Quetzal", "0f9d8a"]],
+	"helicoptero": [["Zumbador", "d4b000"], ["Moscardón", "3f5d7d"], ["Colibrí", "17a398"], ["Abejorro", "e59500"], ["Escarabajo", "5b2a86"], ["Halcón Gris", "7d8597"], ["Toro Alado", "8d0801"], ["Vigía", "22333b"]],
+}
+# [primero, tope] de cada valor, por clase.
+const _RANGOS := {
+	"deportivo": {"tipos": ["calle", "pista"], "velocidad_maxima": [31.0, 40.0], "aceleracion": [17.0, 26.0], "agarre": [8.0, 11.0], "giro": [2.1, 2.5]},
+	"todoterreno": {"tipos": ["todoterreno", "camion"], "velocidad_maxima": [28.0, 36.0], "aceleracion": [20.0, 27.0], "agarre": [11.0, 14.0], "giro": [2.1, 2.5]},
+	"formula": {"tipos": ["formula"], "velocidad_maxima": [36.0, 44.0], "aceleracion": [24.0, 30.0], "agarre": [11.0, 14.0], "giro": [2.4, 2.7]},
+	"moto": {"tipos": ["moto", "moto_pista"], "velocidad_maxima": [32.0, 42.0], "aceleracion": [24.0, 30.0], "agarre": [9.0, 12.0], "giro": [2.7, 2.9]},
+	"jet": {"tipos": ["jet"], "velocidad_maxima": [62.0, 82.0], "agarre": [1.3, 1.8], "vida": [110.0, 220.0], "cadencia": [5.5, 9.0]},
+	"helicoptero": {"tipos": ["heli"], "velocidad_maxima": [35.0, 48.0], "agarre": [1.7, 2.2], "vida": [130.0, 250.0], "cadencia": [4.5, 8.0]},
+}
+static var AUTOS: Array[Dictionary] = _lista_de_autos()
+
+
+static func _lista_de_autos() -> Array[Dictionary]:
+	var lista: Array[Dictionary] = _AUTOS_BASE.duplicate()
+	for clase: String in _MAS:
+		var nombres: Array = _MAS[clase]
+		var rango: Dictionary = _RANGOS[clase]
+		for k in nombres.size():
+			var parte := float(k + 1) / nombres.size()
+			var ajustes := {}
+			for propiedad in rango:
+				if propiedad != "tipos":
+					ajustes[propiedad] = snappedf(lerpf(rango[propiedad][0], rango[propiedad][1], parte), 0.1)
+			lista.append({"id": "%s_%d" % [clase, k], "clase": clase, "precio": 500 + 300 * k,
+				"tipo": rango.tipos[k % rango.tipos.size()], "nombre": nombres[k][0],
+				"detalle": "Serie %d" % (k + 1), "color": Color(nombres[k][1]), "ajustes": ajustes})
+	return lista
+
+
+# Lugar del vehículo dentro de su clase (0 a 9): cambia los detalles del modelo.
+static func variante(i: int) -> int:
+	var n := 0
+	for k in i:
+		if AUTOS[k].clase == AUTOS[i].clase:
+			n += 1
+	return n
+
 
 # La misma pista con distinta luz. "sol" son los grados (altura, rumbo).
 const HORARIOS: Array[Dictionary] = [

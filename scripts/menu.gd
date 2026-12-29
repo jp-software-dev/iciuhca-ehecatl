@@ -262,7 +262,7 @@ func _vista(i: int, tamano: Vector2i, angulo: float) -> SubViewportContainer:
 	mundo.add_child(_giratorio)
 	var pintura := StandardMaterial3D.new()
 	pintura.albedo_color = Datos.color_de(i)
-	Modelos.armar(_giratorio, Datos.AUTOS[i].tipo, pintura)
+	Modelos.armar(_giratorio, Datos.AUTOS[i].tipo, pintura, Datos.variante(i))
 
 	var camara := Camera3D.new()
 	var lejos := 1.35 if Datos.AUTOS[i].clase in Datos.AEREAS else 1.0

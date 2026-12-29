@@ -36,7 +36,7 @@ func _poner_auto() -> void:
 		$Auto.set(mejora.propiedad, $Auto.get(mejora.propiedad) + mejora.extra * Datos.nivel_mejora(Datos.auto, i))
 	var pintura := StandardMaterial3D.new()
 	pintura.albedo_color = Datos.color_de(Datos.auto)
-	Modelos.armar($Auto, elegido.tipo, pintura)
+	Modelos.armar($Auto, elegido.tipo, pintura, Datos.variante(Datos.auto))
 	$Auto.add_child(Animacion.new())
 
 
