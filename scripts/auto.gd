@@ -12,6 +12,7 @@ signal reiniciado
 @export var agarre := 8.0
 @export var agarre_derrape := 1.5
 @export var giro_derrape := 1.4
+@export var gasto_nitro := 0.4   # parte del tanque que se gasta por segundo
 
 var puntos_drift := 0.0
 var derrapando := false
@@ -32,7 +33,7 @@ func _physics_process(delta: float) -> void:
 	var pide_nitro := Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_N) or _tocando("tactil_nitro")
 	usando_nitro = pide_nitro and avanzar > 0.0 and nitro > 0.0
 	if usando_nitro:
-		nitro -= 0.4 * delta
+		nitro -= gasto_nitro * delta
 	else:
 		nitro += (0.24 if derrapando else 0.04) * delta
 	nitro = clampf(nitro, 0.0, 1.0)
