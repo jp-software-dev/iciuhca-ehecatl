@@ -195,26 +195,8 @@ static func variante(i: int) -> int:
 
 
 # La misma pista con distinta luz. "sol" son los grados (altura, rumbo).
-const HORARIOS: Array[Dictionary] = [
-	{
-		"nombre": "Día", "cielo": Color(0.5, 0.72, 0.95),
-		"ambiente": Color(0.75, 0.78, 0.85), "energia_ambiente": 0.6,
-		"sol": Vector2(-50, 30), "color_sol": Color.WHITE, "energia_sol": 1.0,
-		"noche": false,
-	},
-	{
-		"nombre": "Atardecer", "cielo": Color(0.96, 0.52, 0.3),
-		"ambiente": Color(0.6, 0.45, 0.62), "energia_ambiente": 1.0,
-		"sol": Vector2(-24, 70), "color_sol": Color(1.0, 0.6, 0.3), "energia_sol": 1.2,
-		"noche": false,
-	},
-	{
-		"nombre": "Noche", "cielo": Color(0.03, 0.04, 0.11),
-		"ambiente": Color(0.35, 0.42, 0.7), "energia_ambiente": 0.45,
-		"sol": Vector2(-60, -40), "color_sol": Color(0.55, 0.65, 1.0), "energia_sol": 0.2,   # luna
-		"noche": true,
-	},
-]
+const Ambiente := preload("res://scripts/ambiente.gd")
+const HORARIOS := Ambiente.HORAS
 
 # Cada nivel de mejora suma "extra" a esa propiedad del auto.
 const MEJORAS: Array[Dictionary] = [
@@ -270,6 +252,7 @@ static var pintura_de := {}                  # id de auto -> id de pintura
 static var niveles_mejora := {}              # "auto/mejora" -> 0 a 3
 
 static var horario := 0
+static var clima := "despejado"
 static var paisaje := 0
 static var auto := 0
 
@@ -339,6 +322,7 @@ static func preparar_carrera() -> void:
 	paisaje = paisaje_de(nivel_actual)
 	auto = auto_de[clase_de(nivel_actual)]
 	horario = randi() % HORARIOS.size()
+	clima = clima_para(PAISAJES[paisaje].id)
 
 
 # Contrarreloj: pista, horario y clase al azar.
@@ -348,6 +332,21 @@ static func preparar_contrarreloj() -> void:
 	paisaje = randi() % PAISAJES.size()
 	auto = auto_de[PAISAJES[paisaje].clases.pick_random()]
 	horario = randi() % HORARIOS.size()
+	clima = clima_para(PAISAJES[paisaje].id)
+
+
+# La mitad de las veces despeja; lo demás según lo que cabe en el paisaje.
+static func clima_para(id: String) -> String:
+	if randf() < 0.5:
+		return "despejado"
+	var otros := ["nublado", "lluvia"]
+	if id == "nevado":
+		otros = ["nublado", "nevada", "nevada"]
+	elif id in ["sonora", "canon", "volcan"]:
+		otros = ["nublado"]
+	elif id == "montana":
+		otros = ["nublado", "lluvia", "nevada"]
+	return otros.pick_random()
 
 
 static func elegir_auto(i: int) -> void:

@@ -4,6 +4,7 @@ extends Node3D
 # Circuito cerrado y su paisaje (aunque se llame "ciudad", los arma todos).
 # Todo se genera por código (recurso propio). Los trazados están en datos.gd.
 const Datos := preload("res://scripts/datos.gd")
+const Materiales := preload("res://scripts/materiales.gd")
 const Trazado := preload("res://scripts/trazado.gd")
 const MEDIO_ATAJO := 4.5
 const MEDIO_ANCHO := 7.0     # la calle mide el doble
@@ -29,6 +30,8 @@ func _ready() -> void:
 	_crear_barreras()
 	_crear_lineas()
 	_crear_atajo()
+	if not Engine.is_editor_hint():
+		_crear_postes()
 	match _paisaje.id:
 		"ciudad": _crear_edificios()
 		"nevado": _crear_nevado()
@@ -101,8 +104,8 @@ func _crear_asfalto() -> void:
 		var j := (i + 1) % _centro.size()
 		for punto in [izq[i], izq[j], der[i], der[i], izq[j], der[j]]:
 			st.add_vertex(Vector3(punto.x, 0.04, punto.y))
-	var material := StandardMaterial3D.new()
-	material.albedo_color = _paisaje.asfalto
+	# Con lluvia el asfalto refleja el cielo como espejo.
+	var material := Materiales.suelo("asfalto", _paisaje.asfalto, Datos.clima == "lluvia")
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var malla := MeshInstance3D.new()
 	malla.mesh = st.commit()
@@ -207,8 +210,9 @@ func _crear_edificios() -> void:
 	azar.seed = 2026   # misma ciudad en cada partida
 	var cajas: Array[Transform3D] = []
 	var colores: Array[Color] = []
-	for gx in range(-8, 9):
-		for gz in range(-9, 10):
+	var zona: Rect2 = _pista.limites.grow(50.0)
+	for gx in range(floori(zona.position.x / 12.0), ceili(zona.end.x / 12.0) + 1):
+		for gz in range(floori(zona.position.y / 12.0), ceili(zona.end.y / 12.0) + 1):
 			var ancho := azar.randf_range(7.0, 10.0)
 			var alto := azar.randf_range(4.0, 16.0)
 			var color := COLORES_FACHADA[azar.randi() % COLORES_FACHADA.size()]
@@ -329,9 +333,15 @@ func _crear_cajas(cajas: Array[Transform3D], colores: Array[Color], brillan := f
 	add_child(nodo)
 
 
+const TERRENOS := {"ciudad": "asfalto", "nevado": "nieve", "sonora": "arena", "oaxaca": "arena",
+	"canon": "tierra", "volcan": "roca", "montana": "tierra"}
+
+
 func _pintar_suelo() -> void:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = _paisaje.suelo
+	var color: Color = _paisaje.suelo
+	if Datos.clima == "nevada":
+		color = color.lerp(Color(0.85, 0.88, 0.95), 0.6)
+	var material := Materiales.suelo(TERRENOS.get(_paisaje.id, "pasto"), color)
 	get_node("../Suelo/Malla").material_override = material
 
 
@@ -401,16 +411,41 @@ func _rocas(lugares: Array[Vector2], color: Color) -> void:
 	_crear_cajas(cajas, colores)
 
 
-# Montañas lejanas; "punta" > 0 deja un cráter plano.
+# Montañas lejanas con barrancos, roca y nieve.
 func _montana(centro: Vector2, ancho: float, alto: float, color: Color, nieve: bool) -> void:
 	centro += Vector2(_pista.limites.get_center().x, _pista.limites.position.y + 85.0)
-	var cajas: Array[Transform3D] = [_pieza(Vector3(centro.x, alto / 2.0, centro.y), Vector3(ancho, alto, ancho))]
-	var colores: Array[Color] = [color]
-	_crear_cajas(cajas, colores, false, _cono(9, 0.08))
-	if nieve:
-		cajas = [_pieza(Vector3(centro.x, alto * 0.82, centro.y), Vector3(ancho * 0.425, alto * 0.37, ancho * 0.425))]
-		colores = [Color(0.97, 0.98, 1.0)]
-		_crear_cajas(cajas, colores, false, _cono(9, 0.195))
+	var nodo := MeshInstance3D.new()
+	nodo.mesh = Materiales.montana(int(ancho) % 7, color, nieve)
+	nodo.scale = Vector3(ancho * 1.15, alto, ancho * 1.15)
+	nodo.position = Vector3(centro.x, alto / 2.0 - 1.0, centro.y)
+	nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(nodo)
+
+
+# Postes con foco que se ven encendidos de noche o con mal tiempo.
+func _crear_postes() -> void:
+	var postes: Array[Transform3D] = []
+	var color_poste: Array[Color] = []
+	var focos: Array[Transform3D] = []
+	var color_foco: Array[Color] = []
+	var orilla := _orilla(1.0)
+	var recorrido := 0.0
+	for i in orilla.size():
+		recorrido += orilla[i].distance_to(orilla[i - 1])
+		if recorrido < 28.0:
+			continue
+		var fuera := (orilla[i] - _centro[i]).normalized()
+		var p := orilla[i] + fuera * 1.6
+		if _distancia_a_atajo(p) < 6.0:
+			continue
+		recorrido = 0.0
+		postes.append(_pieza(Vector3(p.x, 3.0, p.y), Vector3(0.25, 6.0, 0.25)))
+		color_poste.append(Color(0.2, 0.21, 0.24))
+		var q := p - fuera * 0.7
+		focos.append(_pieza(Vector3(q.x, 6.0, q.y), Vector3(0.7, 0.3, 0.7)))
+		color_foco.append(Color(1.0, 0.82, 0.45))
+	_crear_cajas(postes, color_poste)
+	_crear_cajas(focos, color_foco, Datos.HORARIOS[Datos.horario].noche or Datos.clima != "despejado")
 
 
 func _crear_nevado() -> void:
@@ -448,9 +483,7 @@ func _crear_desierto() -> void:
 
 func _crear_costa() -> void:
 	# Mar al oeste de la pista.
-	var mar: Array[Transform3D] = [_pieza(Vector3(_pista.limites.position.x - 195.0, 0.0, 0), Vector3(310, 0.3, 600))]
-	var azul: Array[Color] = [Color(0.05, 0.45, 0.7)]
-	_crear_cajas(mar, azul)
+	add_child(Materiales.agua(310.0, 700.0, Vector3(_pista.limites.position.x - 195.0, 0.7, _pista.limites.get_center().y)))
 
 	_palmas(_lugares(14.0, 0.6, 4.0, 42).filter(func(p): return p.x > _pista.limites.position.x - 36.0))
 	_rocas(_lugares(19.0, 0.35, 4.0, 43).filter(func(p): return p.x > _pista.limites.position.x - 36.0), Color(0.55, 0.5, 0.45))
@@ -555,9 +588,18 @@ func _crear_volcan() -> void:
 		color_lava.append(Color(1.0, 0.38, 0.03))
 	_crear_cajas(lava, color_lava, true, _cono(9, 0.45))
 	_montana(Vector2(60, -300), 300, 120, Color(0.17, 0.13, 0.13), false)
-	var crater: Array[Transform3D] = [_pieza(Vector3(60, 112, -300), Vector3(50, 6, 50))]
-	var rojo: Array[Color] = [Color(1.0, 0.3, 0.02)]
-	_crear_cajas(crater, rojo, true, _cono(9, 0.4))
+	var boca := MeshInstance3D.new()
+	var esfera := SphereMesh.new()
+	esfera.radius = 9.0
+	esfera.height = 10.0
+	boca.mesh = esfera
+	var fuego := StandardMaterial3D.new()
+	fuego.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fuego.albedo_color = Color(1.0, 0.42, 0.04)
+	fuego.disable_fog = true
+	boca.material_override = fuego
+	boca.position = Vector3(60 + _pista.limites.get_center().x, 116.0, -300 + _pista.limites.position.y + 85.0)
+	add_child(boca)
 
 
 # Gradas con público y torres de luz.

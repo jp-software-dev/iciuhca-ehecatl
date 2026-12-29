@@ -36,6 +36,8 @@ var _blanco: Object = null    # nave o base que sigue el cuadro de puntería
 var _fijado := 0.0            # 0 a 1
 var _nucleo_nodo: MeshInstance3D
 var _agotado := false
+var _lugar := "montana"
+var _noche := false
 var con_misiles := false
 var base := Vector3.ZERO
 var tiempo := -3.0
@@ -56,8 +58,10 @@ func _ready() -> void:
 	Datos.cargar_progreso()
 	heli = Datos.modo_aire == "helicoptero"
 	base = Vector3(0, 0, -1600 if heli else -2800)
-	var horario: Dictionary = Datos.HORARIOS[randi() % Datos.HORARIOS.size()]
-	_crear_mundo(horario.cielo, horario.ambiente, 900.0)
+	_lugar = ["montana", "oaxaca", "sonora", "nevado", "ciudad"].pick_random()
+	var hora := randi() % Datos.HORARIOS.size()
+	_noche = Datos.HORARIOS[hora].noche
+	_crear_mundo(hora, Datos.clima_para(_lugar), 1600.0, 0.3)
 	_crear_paisaje()
 	_crear_base()
 	_crear_artilleria()
@@ -103,41 +107,90 @@ func _ready() -> void:
 
 
 # ---------- Construcción ----------
+# [suelo, textura, monte, nieve arriba, árboles]
+const LUGARES := {
+	"montana": [Color(0.24, 0.42, 0.24), "pasto", Color(0.27, 0.4, 0.24), true, 1100],
+	"oaxaca": [Color(0.8, 0.68, 0.45), "arena", Color(0.2, 0.45, 0.22), false, 600],
+	"sonora": [Color(0.76, 0.55, 0.32), "arena", Color(0.68, 0.36, 0.22), false, 150],
+	"nevado": [Color(0.86, 0.9, 0.97), "nieve", Color(0.45, 0.5, 0.6), true, 700],
+	"ciudad": [Color(0.3, 0.31, 0.33), "asfalto", Color(0.3, 0.38, 0.32), false, 0],
+}
+
+
 func _crear_paisaje() -> void:
-	_bloque(self, Vector3(2600, 2, -base.z + 3400), Vector3(0, -1, base.z / 2.0 - 300.0), Color(0.24, 0.42, 0.24))
+	var datos: Array = LUGARES[_lugar]
+	var largo := -base.z + 3400.0
+	var piso := _bloque(self, Vector3(2600, 2, largo), Vector3(0, -1, base.z / 2.0 - 300.0), datos[0])
+	piso.material_override = Materiales.suelo(datos[1], datos[0])
+	var mar := _lugar == "oaxaca"
+	if mar:
+		add_child(Materiales.agua(1000.0, largo, Vector3(-640.0, 0.7, base.z / 2.0 - 300.0)))
 	var azar := RandomNumberGenerator.new()
 	azar.randomize()
-	var montanas: Array[Transform3D] = []
-	var nieve: Array[Transform3D] = []
+	var montes: Array = [[], [], []]   # tres formas distintas
 	var arboles: Array[Transform3D] = []
-	var nubes: Array[Transform3D] = []
-	for i in 130:
-		var x := azar.randf_range(150.0, 700.0) * (1.0 if i % 2 == 0 else -1.0)
-		var z := azar.randf_range(base.z - 500.0, 300.0)
-		var alto := azar.randf_range(30.0, 120.0)
-		montanas.append(Transform3D(Basis().scaled(Vector3(alto * 1.7, alto, alto * 1.7)), Vector3(x, alto / 2.0, z)))
-		if alto > 75.0:
-			nieve.append(Transform3D(Basis().scaled(Vector3(alto * 0.45, alto * 0.27, alto * 0.45)), Vector3(x, alto * 0.87, z)))
-	# Cordillera detrás de la base, para que el mundo no se acabe ahí.
-	for i in 70:
-		var x := azar.randf_range(-800.0, 800.0)
-		var z := base.z - azar.randf_range(550.0, 1300.0)
-		var alto := azar.randf_range(70.0, 190.0)
-		montanas.append(Transform3D(Basis().scaled(Vector3(alto * 1.8, alto, alto * 1.8)), Vector3(x, alto / 2.0, z)))
-		if alto > 110.0:
-			nieve.append(Transform3D(Basis().scaled(Vector3(alto * 0.47, alto * 0.27, alto * 0.47)), Vector3(x, alto * 0.87, z)))
-	for i in 1100:
+	for i in 200:
+		var x: float
+		var z: float
+		var alto: float
+		if i < 130:   # a los lados del recorrido
+			x = azar.randf_range(230.0, 750.0) * (1.0 if i % 2 == 0 or mar else -1.0)
+			z = azar.randf_range(base.z - 500.0, 300.0)
+			alto = azar.randf_range(40.0, 130.0)
+		else:         # cordillera detrás de la base: el mundo no se acaba ahí
+			x = azar.randf_range(-250.0 if mar else -800.0, 800.0)
+			z = base.z - azar.randf_range(550.0, 1300.0)
+			alto = azar.randf_range(80.0, 210.0)
+		montes[i % 3].append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3(alto * 2.0, alto, alto * 2.0)),
+			Vector3(x, alto / 2.0 - 2.0, z)))
+	for k in 3:
+		var lista: Array[Transform3D] = []
+		lista.assign(montes[k])
+		_montes(Materiales.montana(k, datos[2], datos[3]), lista)
+	for i in int(datos[4]):
 		var alto := azar.randf_range(4.0, 9.0)
 		arboles.append(Transform3D(Basis().scaled(Vector3(alto * 0.7, alto, alto * 0.7)),
-			Vector3(azar.randf_range(-220.0, 220.0), alto / 2.0, azar.randf_range(base.z - 300.0, 200.0))))
-	for i in 100:
-		var t := Vector3(azar.randf_range(20.0, 50.0), azar.randf_range(5.0, 10.0), azar.randf_range(15.0, 30.0))
-		nubes.append(Transform3D(Basis().scaled(t),
-			Vector3(azar.randf_range(-400.0, 400.0), azar.randf_range(120.0, 180.0), azar.randf_range(base.z - 500.0, 200.0))))
-	_sembrar(cono(7), montanas, Color(0.33, 0.36, 0.34))
-	_sembrar(cono(7), nieve, Color(0.94, 0.95, 0.98))
-	_sembrar(cono(6), arboles, Color(0.1, 0.32, 0.15))
-	_sembrar(BoxMesh.new(), nubes, Color(0.96, 0.97, 1.0))
+			Vector3(azar.randf_range(-130.0 if mar else -220.0, 220.0), alto / 2.0, azar.randf_range(base.z - 300.0, 200.0))))
+	_sembrar(cono(6), arboles, Color(0.86, 0.9, 0.95) if _lugar == "nevado" else Color(0.1, 0.32, 0.15))
+	if _lugar == "ciudad":
+		_crear_manzanas(azar)
+
+
+func _montes(malla: Mesh, lugares: Array[Transform3D]) -> void:
+	var varias := MultiMesh.new()
+	varias.transform_format = MultiMesh.TRANSFORM_3D
+	varias.mesh = malla
+	varias.instance_count = lugares.size()
+	for i in lugares.size():
+		varias.set_instance_transform(i, lugares[i])
+	var nodo := MultiMeshInstance3D.new()
+	nodo.multimesh = varias
+	nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(nodo)
+
+
+# Edificios con franjas de ventanas que se encienden de noche.
+func _crear_manzanas(azar: RandomNumberGenerator) -> void:
+	var tonos: Array[Color] = [Color(0.6, 0.62, 0.68), Color(0.72, 0.55, 0.42), Color(0.45, 0.52, 0.62)]
+	var bloques: Array = [[], [], []]
+	var ventanas: Array[Transform3D] = []
+	var z := 100.0
+	while z > base.z + 120.0:
+		for x in range(-200, 201, 45):
+			if azar.randf() < 0.35:
+				continue
+			# En medio son bajos para no tapar el vuelo.
+			var alto := azar.randf_range(5.0, 14.0) if absi(x) < 60 else azar.randf_range(12.0, 46.0)
+			var p := Vector3(x + azar.randf_range(-6, 6), alto / 2.0, z + azar.randf_range(-8, 8))
+			bloques[azar.randi() % 3].append(Transform3D(Basis().scaled(Vector3(18, alto, 18)), p))
+			for piso in range(1, int(alto / 4.0)):
+				ventanas.append(Transform3D(Basis().scaled(Vector3(18.2, 1.3, 18.2)), Vector3(p.x, piso * 4.0, p.z)))
+		z -= 55.0
+	for k in 3:
+		var lista: Array[Transform3D] = []
+		lista.assign(bloques[k])
+		_sembrar(BoxMesh.new(), lista, tonos[k])
+	_sembrar(BoxMesh.new(), ventanas, Color(1.0, 0.83, 0.42) if _noche else Color(0.16, 0.24, 0.34))
 
 
 func _crear_base() -> void:

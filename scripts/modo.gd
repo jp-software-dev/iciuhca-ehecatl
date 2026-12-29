@@ -6,6 +6,8 @@ const Datos := preload("res://scripts/datos.gd")
 const Modelos := preload("res://scripts/modelos.gd")
 const Tactil := preload("res://scripts/tactil.gd")
 const Trofeo := preload("res://scripts/trofeo.gd")
+const Ambiente := preload("res://scripts/ambiente.gd")
+const Materiales := preload("res://scripts/materiales.gd")
 const MENU := "res://escenas/menu.tscn"
 
 var terminado := false
@@ -17,22 +19,15 @@ var _quita_aviso := 0.0
 
 
 # ---------- Mundo ----------
-func _crear_mundo(cielo: Color, luz: Color, horizonte := 700.0) -> void:
+func _crear_mundo(hora: int, clima: String, horizonte := 700.0, niebla := 1.0) -> void:
 	var ambiente := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = cielo
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = luz
-	e.ambient_light_energy = 0.7
-	e.fog_enabled = true
-	e.fog_light_color = cielo
-	e.fog_density = 0.0016
-	ambiente.environment = e
 	add_child(ambiente)
 	var sol := DirectionalLight3D.new()
-	sol.rotation_degrees = Vector3(-48, 35, 0)
 	add_child(sol)
+	Ambiente.aplicar(ambiente, sol, hora, clima, niebla)
+	var tiempo := Ambiente.new()
+	add_child(tiempo)
+	tiempo.preparar_clima(clima)
 	camara = Camera3D.new()
 	camara.near = 0.5
 	camara.far = horizonte * 2.0

@@ -6,6 +6,7 @@ const Competencia := preload("res://scripts/competencia.gd")
 const Animacion := preload("res://scripts/animacion.gd")
 const Modelos := preload("res://scripts/modelos.gd")
 const Trofeo := preload("res://scripts/trofeo.gd")
+const Ambiente := preload("res://scripts/ambiente.gd")
 const MENU := "res://escenas/menu.tscn"
 
 var _pausa: Control
@@ -66,16 +67,12 @@ func _process(delta: float) -> void:
 
 
 func _poner_horario() -> void:
-	var h := Datos.HORARIOS[Datos.horario]
-	var ambiente: Environment = $Ambiente.environment.duplicate()
-	ambiente.background_color = h.cielo
-	ambiente.ambient_light_color = h.ambiente
-	ambiente.ambient_light_energy = h.energia_ambiente
-	$Ambiente.environment = ambiente
-	$Sol.rotation_degrees = Vector3(h.sol.x, h.sol.y, 0)
-	$Sol.light_color = h.color_sol
-	$Sol.light_energy = h.energia_sol
-	if h.noche:
+	Ambiente.aplicar($Ambiente, $Sol, Datos.horario, Datos.clima)
+	var tiempo := Ambiente.new()
+	add_child(tiempo)
+	tiempo.preparar_clima(Datos.clima)
+	$Camara.far = 1500.0
+	if Datos.HORARIOS[Datos.horario].noche:
 		$Ciudad.encender_ventanas()
 		_poner_faros()
 

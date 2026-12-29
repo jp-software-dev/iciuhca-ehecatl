@@ -11,6 +11,15 @@ const NOMBRES: Array[String] = ["Ráfaga", "Granizo", "Sombra"]
 
 
 # Cuerpo sin choques; así el sonido del motor funciona igual que en la pista.
+# [pista, campo, árboles] de cada paisaje.
+const SUELOS := {
+	"bosque": [Color(0.5, 0.33, 0.18), Color(0.3, 0.52, 0.22), Color(0.11, 0.36, 0.17)],
+	"sonora": [Color(0.62, 0.4, 0.22), Color(0.82, 0.63, 0.38), Color(0.25, 0.45, 0.22)],
+	"nevado": [Color(0.55, 0.5, 0.48), Color(0.88, 0.92, 1.0), Color(0.16, 0.32, 0.27)],
+	"montana": [Color(0.44, 0.3, 0.2), Color(0.45, 0.42, 0.33), Color(0.13, 0.3, 0.2)],
+}
+
+
 class Vehiculo extends CharacterBody3D:
 	var velocidad_maxima := 30.0
 	var derrapando := false
@@ -45,6 +54,7 @@ var tiempo := -3.0
 var aceleracion := 18.0
 var manejo := 2.2
 var gasto_nitro := 0.3
+var _lugar := "bosque"
 var frenado := 30.0
 var recarga := 0.05
 var giro_derrape := 1.4
@@ -55,8 +65,10 @@ func _ready() -> void:
 	moto = Datos.modo_cross == "moto"
 	_fase = randf() * TAU
 	_salto = randf_range(55.0, 80.0)
-	var cielo := Color(0.55, 0.74, 0.95) if moto else Color(0.93, 0.66, 0.45)
-	_crear_mundo(cielo, Color(0.75, 0.78, 0.85), 450.0)
+	_lugar = ["bosque", "sonora", "nevado", "montana"].pick_random()
+	var hora := randi() % Datos.HORARIOS.size()
+	var clima := Datos.clima_para(_lugar)
+	_crear_mundo(hora, clima, 450.0)
 	_crear_terreno()
 	_crear_adornos()
 
@@ -135,8 +147,8 @@ func _mundo(s: float, x: float, y: float) -> Vector3:
 func _crear_terreno() -> void:
 	# Franjas a lo ancho: ladera, pista y ladera.
 	var lados := [-70.0, -30.0, -12.0, -MEDIO_ANCHO, -MEDIO_ANCHO / 2.0, 0.0, MEDIO_ANCHO / 2.0, MEDIO_ANCHO, 12.0, 30.0, 70.0]
-	var tierra := Color(0.52, 0.33, 0.17) if moto else Color(0.45, 0.3, 0.2)
-	var campo := Color(0.33, 0.55, 0.22) if moto else Color(0.55, 0.42, 0.26)
+	var tierra: Color = SUELOS[_lugar][0]
+	var campo: Color = SUELOS[_lugar][1]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
@@ -161,8 +173,10 @@ func _crear_terreno() -> void:
 	st.generate_normals()
 	var nodo := MeshInstance3D.new()
 	nodo.mesh = st.commit()
-	var m := StandardMaterial3D.new()
+	var m := Materiales.suelo("nieve" if _lugar == "nevado" else "tierra", Color.WHITE)
+	m.albedo_color = Color.WHITE
 	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	nodo.material_override = m
 	add_child(nodo)
@@ -193,7 +207,7 @@ func _crear_adornos() -> void:
 			else:
 				blancas.append(estaca)
 		s += 8.0
-	_sembrar(cono(6), arboles, Color(0.12, 0.38, 0.18))
+	_sembrar(cono(6), arboles, SUELOS[_lugar][2])
 	_sembrar(cono(5, 0.5), rocas, Color(0.45, 0.42, 0.4))
 	_sembrar(BoxMesh.new(), rojas, Color(0.9, 0.12, 0.1))
 	_sembrar(BoxMesh.new(), blancas, Color(0.95, 0.95, 0.92))
