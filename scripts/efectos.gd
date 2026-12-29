@@ -25,6 +25,7 @@ static func velocidad(padre: Node) -> Control:
 
 # Desenfoque de movimiento: la orilla se barre hacia afuera.
 func _ready() -> void:
+	add_to_group("fx_velocidad")
 	var sombreado := Shader.new()
 	sombreado.code = "shader_type canvas_item;
 uniform sampler2D pantalla : hint_screen_texture, filter_linear;
@@ -119,6 +120,7 @@ static func haces(nodo: Node3D, frente := -2.0, separacion := 0.65) -> void:
 	cono.cap_bottom = false
 	for lado in [-separacion, separacion]:
 		var haz := MeshInstance3D.new()
+		haz.add_to_group("fx_haces")
 		haz.mesh = cono
 		haz.material_override = material
 		haz.position = Vector3(lado, -0.15, frente - 4.4)

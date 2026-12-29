@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Musica="*res://scripts/musica.gd"
+PanelRendimiento="*res://scripts/panel_rendimiento.gd"
 
 [display]
 

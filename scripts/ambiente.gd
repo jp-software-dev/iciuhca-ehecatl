@@ -144,6 +144,7 @@ func preparar_clima(clima: String) -> void:
 	gota.size = Vector3(0.02, 0.9, 0.02) if lluvia else Vector3(0.09, 0.09, 0.09)
 	gota.material = material
 	_cae = CPUParticles3D.new()
+	_cae.add_to_group("fx_clima")
 	_cae.mesh = gota
 	_cae.amount = 700 if lluvia else 500
 	_cae.lifetime = 0.8 if lluvia else 4.0
