@@ -2,8 +2,10 @@ extends "res://scripts/modo.gd"
 
 # Modo aéreo (jets y helicópteros): tu escuadrón de cinco avanza hasta la base
 # enemiga destruyendo cazas y artillería. Metralleta o misiles.
-const VIDA_BASE := 70
-const MISILES_MAXIMOS := 10
+const Sonido := preload("res://scripts/sonido_aire.gd")
+const Mira := preload("res://scripts/mira.gd")
+const VIDA_BASE := 120
+const NUCLEO := Vector3(0, 48, 0)   # punto débil: la esfera roja de la antena
 const COLOR_ALIADO := [Color(0.1, 0.45, 0.95), Color(0.1, 0.7, 0.75), Color(0.2, 0.65, 0.3), Color(0.85, 0.85, 0.9)]
 const COLOR_ENEMIGO := Color(0.75, 0.1, 0.08)
 const FORMACION: Array[Vector3] = [Vector3(-11, 0, -9), Vector3(11, 0, -9), Vector3(-22, 2, -18), Vector3(22, 2, -18)]
@@ -27,7 +29,13 @@ var enemigos: Array[Nave] = []
 var vida_base := VIDA_BASE
 var derribos := 0              # los tuyos
 var derribos_equipo := 0
-var misiles := MISILES_MAXIMOS
+var misiles := 8
+var _sonido: Node
+var _cuadro: Control
+var _blanco: Object = null    # nave o base que sigue el cuadro de puntería
+var _fijado := 0.0            # 0 a 1
+var _nucleo_nodo: MeshInstance3D
+var _agotado := false
 var con_misiles := false
 var base := Vector3.ZERO
 var tiempo := -3.0
@@ -57,15 +65,16 @@ func _ready() -> void:
 	var i: int = Datos.auto_de[Datos.modo_aire]
 	_tipo = Datos.AUTOS[i].tipo
 	_datos_nave = {"velocidad_maxima": 60.0, "agarre": 1.3, "vida": 100.0, "cadencia": 5.0,
-		"gasto_nitro": 0.3, "recarga_nitro": 0.06}
+		"gasto_nitro": 0.3, "recarga_nitro": 0.06, "misiles": 8.0, "recarga_misil": 6.0}
 	for p in Datos.AUTOS[i].ajustes:
 		_datos_nave[p] = Datos.AUTOS[i].ajustes[p]
 	for m in Datos.mejoras_de(i):
 		var mejora := Datos.MEJORAS[m]
 		if _datos_nave.has(mejora.propiedad):
-			# En el aire la maniobra sube menos que el agarre en tierra.
-			var extra: float = mejora.extra * (0.1 if mejora.propiedad == "agarre" else 1.0)
-			_datos_nave[mejora.propiedad] += extra * Datos.nivel_mejora(i, m)
+			_datos_nave[mejora.propiedad] += mejora.extra * Datos.nivel_mejora(i, m)
+	misiles = int(_datos_nave.misiles)
+	_sonido = Sonido.new(heli)
+	add_child(_sonido)
 
 	jugador = _crear_nave(_tipo, Datos.color_de(i), Datos.variante(i))
 	jugador.position = Vector3(0, 30, 0)
@@ -79,6 +88,8 @@ func _ready() -> void:
 
 	_crear_interfaz({"tactil_acelerar": "SUBIR", "tactil_frenar": "BAJAR", "tactil_drift": "FUEGO",
 		"tactil_reiniciar": "ARMA"})
+	_cuadro = Mira.new()
+	_capa.add_child(_cuadro)
 	_mira = _letrero(34)
 	_mira.text = "+"
 	_arma = _letrero(20)
@@ -93,7 +104,7 @@ func _ready() -> void:
 
 # ---------- Construcción ----------
 func _crear_paisaje() -> void:
-	_bloque(self, Vector3(2400, 2, 4400), Vector3(0, -1, -1300), Color(0.24, 0.42, 0.24))
+	_bloque(self, Vector3(2600, 2, -base.z + 3400), Vector3(0, -1, base.z / 2.0 - 300.0), Color(0.24, 0.42, 0.24))
 	var azar := RandomNumberGenerator.new()
 	azar.randomize()
 	var montanas: Array[Transform3D] = []
@@ -107,6 +118,14 @@ func _crear_paisaje() -> void:
 		montanas.append(Transform3D(Basis().scaled(Vector3(alto * 1.7, alto, alto * 1.7)), Vector3(x, alto / 2.0, z)))
 		if alto > 75.0:
 			nieve.append(Transform3D(Basis().scaled(Vector3(alto * 0.45, alto * 0.27, alto * 0.45)), Vector3(x, alto * 0.87, z)))
+	# Cordillera detrás de la base, para que el mundo no se acabe ahí.
+	for i in 70:
+		var x := azar.randf_range(-800.0, 800.0)
+		var z := base.z - azar.randf_range(550.0, 1300.0)
+		var alto := azar.randf_range(70.0, 190.0)
+		montanas.append(Transform3D(Basis().scaled(Vector3(alto * 1.8, alto, alto * 1.8)), Vector3(x, alto / 2.0, z)))
+		if alto > 110.0:
+			nieve.append(Transform3D(Basis().scaled(Vector3(alto * 0.47, alto * 0.27, alto * 0.47)), Vector3(x, alto * 0.87, z)))
 	for i in 1100:
 		var alto := azar.randf_range(4.0, 9.0)
 		arboles.append(Transform3D(Basis().scaled(Vector3(alto * 0.7, alto, alto * 0.7)),
@@ -130,7 +149,7 @@ func _crear_base() -> void:
 	_bloque(_base_nodo, Vector3(34, 20, 34), Vector3(0, 14, 0), Color(0.28, 0.22, 0.22))
 	_bloque(_base_nodo, Vector3(16, 8, 16), Vector3(0, 28, 0), Color(0.5, 0.1, 0.1))
 	_bloque(_base_nodo, Vector3(2, 14, 2), Vector3(0, 39, 0), gris)
-	_bloque(_base_nodo, Vector3(5, 5, 5), Vector3(0, 48, 0), Color(1.0, 0.2, 0.1), true)
+	_nucleo_nodo = _bloque(_base_nodo, Vector3(9, 9, 9), NUCLEO, Color(1.0, 0.2, 0.1), true)
 	for x in [-36.0, 36.0]:
 		for z in [-36.0, 36.0]:
 			_bloque(_base_nodo, Vector3(9, 16, 9), Vector3(x, 12, z), gris)
@@ -139,7 +158,7 @@ func _crear_base() -> void:
 
 # Tanques y cañones repartidos por el camino.
 func _crear_artilleria() -> void:
-	var z := -260.0
+	var z := -220.0
 	var lado := 1.0
 	while z > base.z + 150.0:
 		var tanque := Nave.new()
@@ -152,7 +171,7 @@ func _crear_artilleria() -> void:
 		_bloque(tanque, Vector3(4, 2.4, 4), Vector3(0, 2.6, 0), COLOR_ENEMIGO)
 		_bloque(tanque, Vector3(0.8, 0.8, 6), Vector3(0, 3.4, 3.5), Color(0.1, 0.1, 0.1))
 		enemigos.append(tanque)
-		z -= 150.0
+		z -= 110.0
 		lado = -lado
 
 
@@ -183,7 +202,9 @@ func _physics_process(delta: float) -> void:
 	_girar_rotores(delta)
 	if tiempo < 0.0 or terminado:
 		return
+	_apuntado(delta)
 	_volar(delta)
+	_nucleo_nodo.scale = Vector3.ONE * (1.0 + 0.15 * sin(tiempo * 6.0))
 	if jugador.position.z < _siguiente_oleada and jugador.position.z > base.z + 350.0:
 		_siguiente_oleada -= 260.0 if heli else 360.0
 		_oleada()
@@ -200,7 +221,11 @@ func _physics_process(delta: float) -> void:
 func _volar(delta: float) -> void:
 	var lado := float(_pulsa([KEY_A, KEY_LEFT], "tactil_izquierda")) - float(_pulsa([KEY_D, KEY_RIGHT], "tactil_derecha"))
 	var sube := float(_pulsa([KEY_W, KEY_UP], "tactil_acelerar")) - float(_pulsa([KEY_S, KEY_DOWN], "tactil_frenar"))
-	var turbo := _pulsa([KEY_SHIFT, KEY_N], "tactil_nitro") and _nitro > 0.0
+	if _nitro <= 0.0:
+		_agotado = true
+	elif _nitro >= 0.25:
+		_agotado = false
+	var turbo := _pulsa([KEY_SHIFT, KEY_N], "tactil_nitro") and not _agotado
 	# El helicóptero puede frenar hasta quedar quieto.
 	var frena := heli and Input.is_physical_key_pressed(KEY_X)
 
@@ -217,10 +242,11 @@ func _volar(delta: float) -> void:
 		_avisar("MISILES" if con_misiles else "METRALLETA", 0.8)
 	_cambio_antes = cambia
 
-	if misiles < MISILES_MAXIMOS:
+	_sonido.motor(jugador.rapidez / _datos_nave.velocidad_maxima)
+	if misiles < int(_datos_nave.misiles):
 		_recarga_misil -= delta
 		if _recarga_misil <= 0.0:
-			_recarga_misil = 5.0
+			_recarga_misil = _datos_nave.recarga_misil
 			misiles += 1
 
 	jugador.recarga -= delta
@@ -230,11 +256,15 @@ func _volar(delta: float) -> void:
 			if misiles > 0:
 				misiles -= 1
 				jugador.recarga = 0.7
-				var blanco := _buscar(jugador, 450.0, 0.5)
+				var blanco: Object = _blanco if _blanco != null else _buscar(jugador, 450.0, 0.5)
 				_bala(jugador.position - jugador.basis.z * 4.0, -jugador.basis.z * 150.0, true, 90.0, blanco, true, true)
+				_sonido.tocar("misil")
 		else:
 			jugador.recarga = 1.0 / _datos_nave.cadencia
-			_bala(jugador.position - jugador.basis.z * 3.0, _apuntar() * 320.0, true, 12.0, null, true)
+			# Con el blanco fijado las balas lo siguen un poco.
+			_bala(jugador.position - jugador.basis.z * 3.0, _apuntar() * 320.0, true, 12.0,
+				_blanco if _fijado >= 1.0 else null, true)
+			_sonido.tocar("disparo")
 
 
 func _avanzar(nave: Nave, delta: float, lado: float) -> void:
@@ -317,18 +347,44 @@ func _buscar(nave: Nave, alcance: float, angulo: float) -> Nave:
 	return mejor
 
 
-# Ayuda de puntería: si hay un blanco casi al frente, el disparo va hacia él.
+# Dónde está el blanco: una nave o la base (su punto débil).
+func _donde(blanco: Object) -> Vector3:
+	return base + NUCLEO if blanco == _base_nodo else blanco.position
+
+
+func _sirve(blanco: Object) -> bool:
+	if not is_instance_valid(blanco) or (blanco == _base_nodo and vida_base <= 0) or (blanco != _base_nodo and not blanco in enemigos):
+		return false
+	var hacia := _donde(blanco) - jugador.position
+	return hacia.length() < 450.0 and (-jugador.basis.z).angle_to(hacia) < 0.5
+
+
+# El cuadro elige lo más centrado, se cierra sobre él y lo fija.
+func _apuntado(delta: float) -> void:
+	if not _sirve(_blanco):
+		_blanco = _buscar(jugador, 450.0, 0.4)
+		if _blanco == null and _sirve(_base_nodo):
+			_blanco = _base_nodo
+		_fijado = 0.0
+	if _blanco != null:
+		var antes := _fijado
+		_fijado = minf(_fijado + delta * 2.0, 1.0)
+		if antes < 1.0 and _fijado >= 1.0:
+			_sonido.tocar("mira")
+
+
+# Con el blanco fijado el disparo se adelanta hacia donde va.
 func _apuntar() -> Vector3:
-	var enemigo := _buscar(jugador, 420.0, 0.22)
-	if enemigo:
-		return (enemigo.position - jugador.position).normalized()
-	var hacia := base + Vector3.UP * 20.0 - jugador.position
-	if hacia.length() < 420.0 and (-jugador.basis.z).angle_to(hacia) < 0.22:
-		return hacia.normalized()
-	return -jugador.basis.z
+	if _blanco == null or _fijado < 1.0:
+		return -jugador.basis.z
+	var punto := _donde(_blanco)
+	if _blanco != _base_nodo and not _blanco.terrestre:
+		var vuelo := punto.distance_to(jugador.position) / 320.0
+		punto -= _blanco.basis.z * _blanco.rapidez * vuelo
+	return (punto - jugador.position).normalized()
 
 
-func _bala(donde: Vector3, velocidad: Vector3, aliada: bool, dano: float, blanco: Nave = null, mia := false, misil := false) -> void:
+func _bala(donde: Vector3, velocidad: Vector3, aliada: bool, dano: float, blanco: Object = null, mia := false, misil := false) -> void:
 	var color := Color(1.0, 0.9, 0.3) if aliada else Color(1.0, 0.25, 0.2)
 	var nodo := _bloque(self, Vector3(1.0, 1.0, 4.0) if misil else Vector3(0.35, 0.35, 3.0), donde,
 		Color(1.0, 0.6, 0.1) if misil else color, true)
@@ -340,10 +396,10 @@ func _mover_balas(delta: float) -> void:
 	for i in range(_balas.size() - 1, -1, -1):
 		var bala: Array = _balas[i]
 		var nodo: MeshInstance3D = bala[0]
-		# Los misiles persiguen a su blanco.
-		if is_instance_valid(bala[5]) and bala[5] in enemigos:
+		# Los misiles (y las balas fijadas) persiguen a su blanco.
+		if is_instance_valid(bala[5]) and (bala[5] == _base_nodo or bala[5] in enemigos):
 			var rapidez: float = bala[1].length()
-			bala[1] = bala[1].normalized().slerp((bala[5].position - nodo.position).normalized(), 1.0 - exp(-6.0 * delta)) * rapidez
+			bala[1] = bala[1].normalized().slerp((_donde(bala[5]) - nodo.position).normalized(), 1.0 - exp(-6.0 * delta)) * rapidez
 			nodo.look_at(nodo.position + bala[1])
 		var antes := nodo.position
 		nodo.position += bala[1] * delta
@@ -356,6 +412,12 @@ func _mover_balas(delta: float) -> void:
 					_herir(enemigo, bala[4], bala[6])
 					break
 			var d := nodo.position - base
+			if not choca and vida_base > 0 and _toca(antes, nodo.position, base + NUCLEO, 7.0):
+				# Punto débil: cuatro veces más daño.
+				choca = true
+				_danar_base(nodo.position, 32 if bala[4] > 50.0 else 4, bala[6])
+				if bala[6]:
+					_avisar("¡Punto débil!", 0.6)
 			if not choca and absf(d.x) < 22.0 and absf(d.z) < 22.0 and nodo.position.y < 36.0:
 				choca = true
 				# Un misil pega mucho más fuerte que una bala.
@@ -364,7 +426,9 @@ func _mover_balas(delta: float) -> void:
 			choca = true
 			jugador.vida -= bala[4]
 			_avisar("¡Te dieron!", 0.4)
+			_sonido.tocar("golpe")
 			if jugador.vida <= 0.0:
+				_sonido.callar()
 				_estallar(jugador.position, 10.0)
 				jugador.visible = false
 				_terminar("Misión fallida", "Te derribaron  ·  Derribos: %d" % derribos, derribos * 20)
@@ -390,6 +454,9 @@ func _herir(enemigo: Nave, dano: float, mia: bool) -> void:
 	if enemigo.vida > 0.0:
 		return
 	_estallar(enemigo.position, 9.0)
+	_sonido.tocar("explosion")
+	if _blanco == enemigo:
+		_blanco = null
 	enemigos.erase(enemigo)
 	enemigo.queue_free()
 	derribos_equipo += 1
@@ -409,6 +476,9 @@ func _danar_base(donde: Vector3, cuanto: int, _mia: bool) -> void:
 	vida_base = maxi(vida_base - cuanto, 0)
 	_estallar(donde, 3.0)
 	if vida_base == 0:
+		_sonido.tocar("explosion")
+		_sonido.callar()
+		_cuadro.activa = false
 		for i in 6:
 			_estallar(base + Vector3(randf_range(-30, 30), randf_range(10, 35), randf_range(-30, 30)), 18.0)
 		_base_nodo.scale.y = 0.35
@@ -459,3 +529,8 @@ func _marcadores() -> void:
 	var punto := jugador.position - jugador.basis.z * 80.0
 	_mira.visible = not camara.is_position_behind(punto)
 	_mira.position = camara.unproject_position(punto) - _mira.size / 2.0
+	_cuadro.activa = is_instance_valid(_blanco) and not terminado and not camara.is_position_behind(_donde(_blanco))
+	if _cuadro.activa:
+		_cuadro.centro = camara.unproject_position(_donde(_blanco))
+		_cuadro.avance = _fijado
+		_cuadro.texto = "%d m" % int(jugador.position.distance_to(_donde(_blanco)))
