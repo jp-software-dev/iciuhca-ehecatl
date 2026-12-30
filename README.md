@@ -7,8 +7,22 @@ Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. 
 **[Jugar en el navegador](https://iciuhca-ehecatl.vercel.app)** (en el celular, en horizontal).
 
 ## Descargar
-- **[Windows](https://github.com/jp-software-dev/iciuhca-ehecatl/releases/latest/download/IciuhcaEhecatl-windows.zip):** descomprime y abre `IciuhcaEhecatl.exe`. Si aparece SmartScreen: "Más información" y "Ejecutar de todas formas".
-- **[Android](https://github.com/jp-software-dev/iciuhca-ehecatl/releases/latest/download/IciuhcaEhecatl.apk):** abre el archivo en el teléfono y permite instalar apps de esa fuente.
+
+### Windows
+1. Descarga [IciuhcaEhecatl-windows.zip](https://github.com/jp-software-dev/iciuhca-ehecatl/releases/latest/download/IciuhcaEhecatl-windows.zip).
+2. Clic derecho sobre el archivo y elige **Extraer todo**.
+3. Abre `IciuhcaEhecatl.exe` con doble clic.
+4. Si Windows muestra un aviso azul, pulsa **Más información** y luego **Ejecutar de todas formas** (sale porque el programa no está firmado).
+
+### Android
+1. Desde el teléfono, descarga [IciuhcaEhecatl.apk](https://github.com/jp-software-dev/iciuhca-ehecatl/releases/latest/download/IciuhcaEhecatl.apk).
+2. Toca el archivo descargado.
+3. Si lo pide, activa **Permitir apps de esta fuente** y pulsa **Instalar**.
+
+El APK lleva firma de prueba; para publicarlo en Google Play habría que firmarlo de otra forma.
+
+### iPhone
+El APK no se puede instalar en iPhone; usa la [versión web](https://iciuhca-ehecatl.vercel.app).
 
 ## Progreso
 Toca una imagen para ver el video completo.
@@ -61,6 +75,8 @@ Toca una imagen para ver el video completo.
 | Web | Exportación WebAssembly publicada en Vercel |
 
 ## Cómo jugar
+Para abrir el proyecto desde el código:
+
 1. Instala [Godot 4.8](https://godotengine.org/download).
 2. Importa `project.godot` y presiona **F5**.
 
