@@ -2,9 +2,13 @@
 
 Videojuego arcade de carreras con estilo low poly, pensado primero para móvil. *Iciuhca Ehécatl* significa "viento veloz" en náhuatl.
 
-> **Juego terminado (versión 1.0).** La versión web ya está publicada; la versión para escritorio y la app móvil también están listas, solo falta publicarlas. Hecho con inteligencia artificial y diseño 3D en Blender.
+> **Juego terminado (versión 1.0).** Publicado en web, Windows y Android. Hecho con inteligencia artificial y diseño 3D en Blender.
 
 **[Jugar en el navegador](https://iciuhca-ehecatl.vercel.app)** (en el celular, en horizontal).
+
+## Descargar
+- **[Windows](https://github.com/jp-software-dev/iciuhca-ehecatl/releases/latest/download/IciuhcaEhecatl-windows.zip):** descomprime y abre `IciuhcaEhecatl.exe`. Si aparece SmartScreen: "Más información" y "Ejecutar de todas formas".
+- **[Android](https://github.com/jp-software-dev/iciuhca-ehecatl/releases/latest/download/IciuhcaEhecatl.apk):** abre el archivo en el teléfono y permite instalar apps de esa fuente.
 
 ## Progreso
 Toca una imagen para ver el video completo.
