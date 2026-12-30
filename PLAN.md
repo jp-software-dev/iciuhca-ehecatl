@@ -1,6 +1,6 @@
 # Estado del juego
 
-**Versión 1.0 terminada: web publicada; escritorio y app móvil listas.** Lo terrestre y lo aéreo son modos separados.
+**Versión 1.0 terminada y publicada en web, Windows y Android.** Lo terrestre y lo aéreo son modos separados.
 
 ## Hecho
 - Carrera con rivales, copas y niveles sin fin, contrarreloj, 10 paisajes y horarios al azar.
@@ -10,10 +10,6 @@
 - Modo aéreo: jets y helicópteros, carrera hasta la base y combate.
 - Motocross con saltos y piruetas; montaña 4x4 con relieve.
 - Pantalla dividida para dos jugadores (solo PC).
-
-## Falta
-
-- Publicar la versión para escritorio y la app móvil.
 
 ## Ideas para después
 - Materiales de la Fase 2: oclusión ambiental y más detalle en carrocerías.
