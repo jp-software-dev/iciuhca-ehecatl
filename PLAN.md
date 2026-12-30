@@ -1,6 +1,6 @@
-# Plan del juego (ideas aprobadas el 2026-12-28)
+# Estado del juego
 
-Se publicará más adelante. Lo terrestre y lo aéreo son modos separados.
+**Versión 1.0 terminada y publicada.** Lo terrestre y lo aéreo son modos separados.
 
 ## Hecho
 - Carrera con rivales, copas y niveles sin fin, contrarreloj, 10 paisajes y horarios al azar.
@@ -11,14 +11,10 @@ Se publicará más adelante. Lo terrestre y lo aéreo son modos separados.
 - Motocross con saltos y piruetas; montaña 4x4 con relieve.
 - Pantalla dividida para dos jugadores (solo PC).
 
-## Estado: versión 1.0 de escritorio terminada
+## Falta
 
-- Versión web publicada y documentación de diseño 3D e inteligencia artificial.
-
-## Pendiente para publicar en celular
-1. Instalar plantillas de exportación y SDK de Android, y generar el APK.
-2. Probar en un teléfono real: controles táctiles, rendimiento (panel con tres dedos) y sonido.
-3. iPhone: por decidir.
+- Probarlo en un teléfono.
+- Generarlo para Android.
 
 ## Ideas para después
 - Materiales de la Fase 2: oclusión ambiental y más detalle en carrocerías.
