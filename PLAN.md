@@ -1,6 +1,6 @@
 # Estado del juego
 
-**Versión 1.0 terminada y publicada.** Lo terrestre y lo aéreo son modos separados.
+**Versión 1.0 terminada: escritorio lista y web publicada.** Lo terrestre y lo aéreo son modos separados.
 
 ## Hecho
 - Carrera con rivales, copas y niveles sin fin, contrarreloj, 10 paisajes y horarios al azar.
@@ -13,8 +13,7 @@
 
 ## Falta
 
-- Probarlo en un teléfono.
-- Generarlo para Android.
+- Publicar la versión móvil para Android.
 
 ## Ideas para después
 - Materiales de la Fase 2: oclusión ambiental y más detalle en carrocerías.
